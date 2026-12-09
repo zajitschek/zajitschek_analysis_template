@@ -67,9 +67,14 @@ If you already have a Git-controlled project folder on your local computer:
 
 RStudio will detect the `.git` folder and treat it as a Git project.
 
-Both methods work. The first option (**Version control** → **Git**) is the cleanest and most straightforward for cloning from GitHub.
-
 Both methods work. The first option (Version Control → Git) is the cleanest and most straightforward for cloning from GitHub.
 
 Open project. 
 
+## Section 3: Setup project
+1. Open scripts/00_project_setup.qmd.
+2. Run all chunks.
+
+## Section 4: Start of analysis
+1. Open scripts/01_import.qmd.
+2. Begin analysis.
