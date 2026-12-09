@@ -1,0 +1,17 @@
+project_name: [project name]
+
+principal_investigator: [your name]
+
+date_created: [date in format: yyyy-mm-dd, e.g. 2026-12-09]
+
+response_variables:
+  - lifespan
+  - offspring_number
+
+primary_predictors:
+  - sex
+  - diet
+  - sleep
+
+random_effects:
+  - vial
