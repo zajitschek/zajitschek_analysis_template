@@ -1,7 +1,7 @@
 # Zajitschek Lab Analysis Template
 Template repository for reproducible biological data analysis in R.
 
-**Features**
+## Features
 
 * RStudio project workflow
 * Git/GitHub collaboration
@@ -15,12 +15,12 @@ Template repository for reproducible biological data analysis in R.
 * GitHub Pages publication
 <br></br>
 
-**Before starting and as a manual, read:**
+## Before starting and as a manual, read:
 
 docs/workflow.qmd
 <br></br>
 
-**Project configuration**
+## Project configuration
 Before importing or analysing data, complete:
 
 data/metadata/project_info.yml
@@ -36,7 +36,7 @@ This file contains:
 
 The workflow guide explains how to populate and use this file.
 
-**Repository structure**
+## Repository structure
 
 analysis-template/
 
