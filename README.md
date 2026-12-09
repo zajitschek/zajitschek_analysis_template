@@ -27,34 +27,54 @@ analysis-template/
   
 ├── data/
   
-│   ├── raw/
+│     ├── raw/
   
-│   ├── processed/
+│     ├── processed/
   
-│   └── metadata/
+│     └── metadata/
   
 │
   
 ├── scripts/
   
-│   ├── 01_import.qmd
-│   ├── 02_cleaning.qmd
-│   ├── 03_eda.qmd
-│   ├── 04_lmm_glmm.qmd
-│   ├── 05_survival.qmd
-│   ├── 06_gam.qmd
-│   └── 07_meta_analysis.qmd
+│     ├── 01_import.qmd
+  
+│     ├── 02_cleaning.qmd
+  
+│     ├── 03_eda.qmd
+  
+│     ├── 04_lmm_glmm.qmd
+  
+│     ├── 05_survival.qmd
+  
+│     ├── 06_gam.qmd
+  
+│     └── 07_meta_analysis.qmd
+  
 │
+  
 ├── manuscript/
-│   ├── manuscript.qmd
-│   └── references.bib
+  
+│     ├── manuscript.qmd
+  
+│     └── references.bib
+  
 │
+  
 ├── figures/
+  
 ├── tables/
+  
 ├── results/
+  
 │
+  
 └── docs/
-    ├── index.qmd
-    ├── workflow.qmd
-    ├── collaboration.qmd
-    ├── statistics_guide.qmd
+  
+      ├── index.qmd
+      
+      ├── workflow.qmd
+      
+      ├── collaboration.qmd
+      
+      ├── statistics_guide.qmd
