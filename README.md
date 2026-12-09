@@ -14,10 +14,12 @@ Template repository for reproducible biological data analysis in R.
     * GAM
     * Meta-analysis
 * GitHub Pages publication
+
   
 **Before starting and as a manual, read:**
 
 docs/workflow.qmd
+
   
 **Repository structure**
 
