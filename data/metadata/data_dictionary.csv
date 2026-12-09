@@ -1,0 +1,6 @@
+create csv with columns:
+- variable
+- description
+- units
+- allowed_values
+- notes
