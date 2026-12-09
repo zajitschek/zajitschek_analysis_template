@@ -1,1 +1,243 @@
+---
+title: "02 Data Cleaning"
+author: "Zajitschek Analysis Template"
+format:
+  html:
+    toc: true
+    code-fold: true
+execute:
+  warning: false
+  message: false
+---
 
+## Purpose
+
+This notebook performs all cleaning and transformation of the imported dataset.
+
+Typical tasks include:
+
+* correcting variable types
+* recoding factors
+* handling missing values
+* creating derived variables
+* checking for impossible values
+
+This document should be completely transparent.
+
+Every transformation should be documented and justified.
+
+## Load project setup
+
+```r
+source(
+  here::here(
+    "scripts",
+    "_setup.R"
+  )
+)
+```
+
+## Load imported dataset
+
+```r
+dat <-
+  readr::read_csv(
+    here::here(
+      "data",
+      "processed",
+      "01_imported_data.csv"
+    )
+  )
+```
+
+## Load data dictionary
+
+```r
+dictionary <-
+  readr::read_csv(
+    here::here(
+      "data",
+      "metadata",
+      "data_dictionary.csv"
+    )
+  )
+
+dictionary
+```
+
+## Initial inspection
+
+```r
+glimpse(dat)
+skimr::skim(dat)
+```
+
+## Convert variable types
+
+Review the data dictionary and ensure variables have appropriate classes.
+
+Example:
+
+```r
+dat <-
+  dat %>%
+  mutate(
+    ID = factor(ID),
+    family = factor(family),
+    sex = factor(
+      sex,
+      levels = c(
+        "Male",
+        "Female"
+      )
+    ),
+    sleep = factor(
+      sleep,
+      levels = c(
+        "Control",
+        "Disrupted"
+      )
+    )
+  )
+```
+
+---
+
+## Check missing values
+
+```r
+naniar::miss_var_summary(dat)
+```
+
+### Investigate missing observations
+
+Example:
+
+```r
+dat %>%
+  filter(is.na(lifespan))
+```
+
+Describe here how missing values were handled.
+
+Example:
+
+* Missing lifespan values resulted from escaped individuals.
+* Escaped individuals were excluded from lifespan analyses.
+
+---
+
+## Remove impossible observations
+
+Examples:
+
+* Negative lifespan values (less than zero)
+* Fecundity values below zero
+* Diet values outside protocol limits
+
+```r
+dat %>%
+  filter(
+    lifespan < 0
+  )
+```
+
+After investigation:
+
+```r
+dat <-
+  dat %>%
+  filter(
+    lifespan >= 0
+  )
+```
+
+---
+
+## Create derived variables
+
+Mean-centred predictors are recommended whenever interactions include continuous variables.
+
+```r
+dat <-
+  dat %>%
+  mutate(
+    diet_c =
+      diet -
+      mean(
+        diet,
+        na.rm = TRUE
+      )
+  )
+```
+
+### Verify new variables
+
+```r
+summary(dat$diet_c)
+```
+
+The mean should be approximately zero.
+
+### Check factor balance
+
+```r
+table(
+  dat$sex,
+  dat$sleep
+)
+```
+
+### Identify duplicate individuals
+
+```r
+dat %>%
+  count(ID) %>%
+  filter(n > 1)
+```
+
+## Final structure
+
+```r
+glimpse(dat)
+```
+
+## Save cleaned dataset
+
+This file becomes the standard input for all downstream analyses.
+
+```r
+write_csv(
+  dat,
+  here::here(
+    "data",
+    "processed",
+    "02_clean_data.csv"
+  )
+)
+```
+
+## Cleaning log
+
+Record all important cleaning decisions.
+
+Example:
+
+* Converted `sex` and `sleep` to factors.
+* Removed 3 records with impossible lifespan values (less than zero).
+* Mean-centred diet quality.
+* Removed 2 duplicate individuals (count greater than 1).
+
+## Session information
+
+```r
+sessionInfo()
+```
+
+## Next step
+
+Proceed to:
+
+`03_eda.qmd`
+
+Exploratory data analysis should be performed only after all cleaning steps are complete.
