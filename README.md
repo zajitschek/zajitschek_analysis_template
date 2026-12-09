@@ -1,2 +1,56 @@
-# zajitschek_analysis_template
-General template for the most common data analysis applications
+# Zajitschek Lab Analysis Template
+Template repository for reproducible biological data analysis in R.
+
+**Features**
+
+* RStudio project workflow
+* Git/GitHub collaboration
+* renv package management
+* Quarto reporting
+* Stats workflows for
+    * GLM
+    * GLMM
+    * Survival analysis
+    * GAM
+    * Meta-analysis
+* GitHub Pages publication
+
+**Before starting and as a manual, read:**
+
+docs/workflow.qmd
+
+**Repository structure**
+
+analysis-template/
+
+├── README.md
+├── analysis-template.Rproj
+├── renv.lock
+
+├── data/
+│   ├── raw/
+│   ├── processed/
+│   └── metadata/
+│
+├── scripts/
+│   ├── 01_import.qmd
+│   ├── 02_cleaning.qmd
+│   ├── 03_eda.qmd
+│   ├── 04_lmm_glmm.qmd
+│   ├── 05_survival.qmd
+│   ├── 06_gam.qmd
+│   └── 07_meta_analysis.qmd
+│
+├── manuscript/
+│   ├── manuscript.qmd
+│   └── references.bib
+│
+├── figures/
+├── tables/
+├── results/
+│
+└── docs/
+    ├── index.qmd
+    ├── workflow.qmd
+    ├── collaboration.qmd
+    ├── statistics_guide.qmd
