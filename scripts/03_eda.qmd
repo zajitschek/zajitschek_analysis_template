@@ -1,6 +1,6 @@
 ---
 title: "03 Exploratory Data Analysis"
-author: "Zajitschek Analysis Template"
+author: "Zajitschek Lab Analysis Template"
 format:
   html:
     toc: true
