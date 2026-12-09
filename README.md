@@ -71,10 +71,10 @@ analysis-template/
   
 └── docs/
   
-      ├── index.qmd
+│     ├── index.qmd
       
-      ├── workflow.qmd
+│     ├── workflow.qmd
       
-      ├── collaboration.qmd
+│     ├── collaboration.qmd
       
-      ├── statistics_guide.qmd
+│     ├── statistics_guide.qmd
