@@ -15,12 +15,12 @@ Template repository for reproducible biological data analysis in R.
     * Meta-analysis
 * GitHub Pages publication
 
-  
+&nbsp;
 **Before starting and as a manual, read:**
 
 docs/workflow.qmd
-
-  
+<br>
+<br>  
 **Repository structure**
 
 analysis-template/
