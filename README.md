@@ -8,11 +8,10 @@ Template repository for reproducible biological data analysis in R.
 * renv package management
 * Quarto reporting
 * Stats workflows for
-    * GLM
-    * GLMM
-    * Survival analysis
-    * GAM
-    * Meta-analysis
+    - GLM/GLMM
+    - Survival analysis
+    - GAM
+    - Meta-analysis
 * GitHub Pages publication
 <br></br>
 
