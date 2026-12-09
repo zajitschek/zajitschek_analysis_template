@@ -1,1 +1,460 @@
+---
+title: "04 GLM, LMM, and GLMM Workflow"
+author: "Zajitschek Lab Analysis Template"
+format:
+  html:
+    toc: true
+    code-fold: true
+execute:
+  warning: false
+  message: false
+---
 
+## GLM, LMM, and GLMM workflow overview
+
+0. Load data
+1. Modelling philosophy
+2. Linear models (`lm`)
+3. Generalised linear models (`glm`)
+4. Linear mixed models (`lmer`)
+5. Generalised linear mixed models (`glmmTMB`)
+6. Random intercepts and slopes
+7. Diagnostics
+8. Omnibus tests
+9. `emmeans` and `emtrends`
+10. Publication figures
+11. Reporting
+12. Saving outputs
+---
+
+## Load data
+```r
+source(
+  here::here(
+    "scripts",
+    "_setup.R"
+  )
+)
+
+dat <-
+  readr::read_csv(
+    here::here(
+      "data",
+      "processed",
+      "02_clean_data.csv"
+    )
+  )
+```
+
+## A. Modelling philosophy
+
+The default workflow in this template is:
+
+* Formulate biological hypotheses.
+* Specify the full biologically motivated model.
+* Select an appropriate error distribution.
+* Specify random effects if observations are not independent.
+* Assess model assumptions.
+* Test model terms using omnibus tests.
+* Interpret estimated marginal means, contrasts, and slopes.
+* Visualise model predictions.
+* Report effect sizes with confidence intervals.
+* Avoid routine stepwise model selection.
+
+Interpret biology, not coefficient tables.
+
+## B. Linear models (`lm`)
+
+Use when:
+
+* response is continuous
+* residuals approximately Gaussian
+* no random effects needed
+
+Example:
+
+```r
+m_lm <- lm(
+  lifespan ~
+    sex * diet_c * sleep,
+  data = dat
+)
+```
+
+Diagnostic checks:
+
+```r
+performance::check_model(m_lm)
+```
+
+In practice, biological data often require mixed models instead.
+
+## C. Generalised linear models (`glm`)
+
+This section becomes the entry point for non-Gaussian analyses.
+
+### Binary response
+
+```r
+m_glm_binomial <- glm(
+  alive ~
+    sex *
+    diet_c *
+    sleep,
+  family = binomial,
+  data = dat
+)
+```
+
+### Count response
+
+```r
+m_glm_poisson <- glm(
+  offspring ~
+    sex *
+    diet_c *
+    sleep,
+  family = poisson,
+  data = dat
+)
+```
+
+### Check overdispersion
+
+```r
+performance::check_overdispersion(
+  m_glm_poisson
+)
+```
+
+If overdispersed:
+
+Prefer negative-binomial models.
+
+### Visualise predictions
+
+```r
+plot_predictions(
+  m_glm_binomial,
+  condition = c(
+    "diet_c",
+    "sleep",
+    "sex"
+  )
+)
+```
+
+## D. Linear mixed models (`lmer`)
+
+### Random intercept
+
+```r
+m_lmm <- lmer(
+  lifespan ~
+    sex *
+    diet_c *
+    sleep +
+    (1 | family),
+  data = dat
+)
+```
+
+### Diagnostics
+
+```r
+performance::check_model(
+  m_lmm
+)
+```
+
+### Random effects
+
+```r
+ranef(m_lmm)
+```
+
+## E. Generalised linear mixed models (`glmmTMB`)
+
+This becomes the main section.
+
+### Binary GLMM
+
+```r
+m_glmm_binom <- glmmTMB(
+  alive ~
+    sex *
+    diet_c *
+    sleep +
+    (1 | family),
+  family = binomial,
+  data = dat
+)
+```
+
+### Count GLMM
+
+```r
+m_glmm_nb <- glmmTMB(
+  offspring ~
+    sex *
+    diet_c *
+    sleep +
+    (1 | family),
+  family = nbinom2,
+  data = dat
+)
+```
+
+## F. Random intercepts and slopes
+
+This deserves a dedicated section.
+
+### Random intercept
+
+```r
+(1 | family)
+```
+
+Interpretation:
+
+* Families differ in baseline response.
+* Diet effect assumed identical.
+
+### Random slope
+
+```r
+(1 + diet_c | family)
+```
+
+Interpretation:
+
+* Families differ in baseline response and diet response.
+
+### Example
+
+```r
+m_random_slope <- glmmTMB(
+  offspring ~
+    sex *
+    diet_c *
+    sleep +
+    (1 + diet_c | family),
+  family = nbinom2,
+  data = dat
+)
+```
+
+### Compare structures
+
+```r
+AIC(
+  m_glmm_nb,
+  m_random_slope
+)
+```
+
+### Visual explanation
+
+Add notes or plots comparing random intercept and random slope behaviour across families.
+
+## G. Diagnostics
+
+Place all DHARMa diagnostics here.
+
+```r
+sim <- DHARMa::simulateResiduals(
+  m_glmm_nb
+)
+```
+
+### Diagnostic plot
+
+```r
+plot(sim)
+```
+
+### Uniformity
+
+```r
+testUniformity(sim)
+```
+
+### Dispersion
+
+```r
+testDispersion(sim)
+```
+
+### Zero inflation
+
+```r
+testZeroInflation(sim)
+```
+
+### Model fit
+
+```r
+performance::check_model(
+  m_glmm_nb
+)
+```
+
+## H. Omnibus tests
+
+Use:
+
+```r
+joint_tests(
+  m_glmm_nb
+)
+```
+
+Example result:
+
+| Effect | F | P |
+| --- | --- | --- |
+| Sex | 4.1 | 0.043 |
+| Diet | 28.2 | less than 0.001 |
+| Sleep | 2.5 | 0.11 |
+| Sex × Diet × Sleep | 6.3 | 0.013 |
+
+Interpretation:
+
+Summarise the main and interaction effects in biological terms here.
+
+## I. `emmeans` and `emtrends`
+
+### Predicted responses
+
+```r
+emm <- emmeans(
+  m_glmm_nb,
+  ~ sex * sleep,
+  at = list(
+    diet_c = c(
+      -20,
+      0,
+      20
+    )
+  ),
+  type = "response"
+)
+
+emm
+```
+
+### Pairwise contrasts
+
+```r
+pairs(emm)
+```
+
+### Estimated trends
+
+```r
+emtrends(
+  m_glmm_nb,
+  ~ sex * sleep,
+  var = "diet_c"
+)
+```
+
+### Slope contrasts
+
+```r
+pairs(
+  emtrends(
+    m_glmm_nb,
+    ~ sex * sleep,
+    var = "diet_c"
+  )
+)
+```
+
+## J. Publication figures
+
+Generate predictions:
+
+```r
+pred <- ggpredict(
+  m_glmm_nb,
+  terms = c(
+    "diet_c [all]",
+    "sleep",
+    "sex"
+  )
+)
+```
+
+Publication-quality figure:
+
+```r
+ggplot() +
+  geom_point(
+    data = dat,
+    aes(
+      diet_c,
+      offspring,
+      colour = sleep
+    ),
+    alpha = 0.2
+  ) +
+  geom_ribbon(
+    data = pred,
+    aes(
+      x = x,
+      ymin = conf.low,
+      ymax = conf.high,
+      fill = group
+    ),
+    alpha = 0.15
+  ) +
+  geom_line(
+    data = pred,
+    aes(
+      x = x,
+      y = predicted,
+      colour = group
+    ),
+    linewidth = 1.2
+  ) +
+  facet_wrap(~facet) +
+  theme_classic() +
+  labs(
+    x = "Diet quality",
+    y = "Predicted offspring number",
+    colour = "Sleep treatment",
+    fill = "Sleep treatment"
+  )
+```
+
+## K. Reporting
+
+### Methods
+
+Fecundity was analysed using a negative binomial generalised linear mixed model fitted using `glmmTMB`. Fixed effects comprised sex, sleep treatment, mean centred diet quality, and all two way and three way interactions. Family identity was included as a random intercept. Model assumptions were assessed using simulation based residual diagnostics implemented in `DHARMa`. Statistical significance of model terms was evaluated using joint tests from the `emmeans` package.
+
+### Results
+
+Fecundity depended jointly on sex, sleep treatment and diet quality (sex × sleep × diet interaction: F = 6.3, P = 0.013). Increasing diet quality increased female fecundity under control conditions but not under sleep disruption. In contrast, male fecundity showed comparatively weak responses to either treatment (Figure 2).
+
+## L. Saving outputs
+
+```r
+saveRDS(
+  m_glmm_nb,
+  here::here(
+    "results",
+    "models",
+    "glmm_nb_model.rds"
+  )
+)
+```
+
+This structure is logically progressive, pedagogically useful, and consistent with the rest of the template. It also scales naturally when you later add `05_survival.qmd`, because the workflow remains consistent across every modelling framework in the repository:
+
+1. Diagnostics
+2. Omnibus tests
+3. `emmeans` and predictions
+4. Publication figures
+5. Manuscript reporting
