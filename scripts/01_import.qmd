@@ -1,1 +1,151 @@
+---
+title: "01 Import Data"
+author: "Zajitschek Analysis Template"
+format:
+  html:
+    toc: true
+    code-fold: true
+execute:
+  warning: false
+  message: false
+---
 
+## Purpose
+
+This notebook imports raw data into R and performs a first inspection of the dataset.
+
+No data cleaning should occur here.
+
+This document should:
+
+* Import the raw dataset.
+* Verify that columns were imported correctly.
+* Produce a basic summary of the data.
+* Save an untouched working copy to `data/processed/`.
+
+## Load project setup
+
+```r
+source(
+  here::here(
+    "scripts",
+    "_setup.R"
+  )
+)
+```
+
+## Specify dataset
+
+Place the raw data file in:
+
+`data/raw/`
+
+and change the filename below.
+
+```r
+dataset_file <- "dataset.csv"
+```
+
+## Import data
+
+```r
+dat <- readr::read_csv(
+  here::here(
+    "data",
+    "raw",
+    dataset_file
+  )
+)
+```
+
+## Dataset dimensions
+
+```r
+cat("Rows:", nrow(dat), "\n")
+cat("Columns:", ncol(dat), "\n")
+```
+
+## Variable names
+
+```r
+names(dat)
+```
+
+## Dataset structure
+
+```r
+glimpse(dat)
+```
+
+## Summary statistics
+
+```r
+summary(dat)
+```
+
+## Check for duplicate rows
+
+```r
+sum(duplicated(dat))
+```
+
+## Missing data overview
+
+```r
+naniar::miss_var_summary(dat)
+naniar::vis_miss(dat)
+```
+
+## Data quality overview
+
+```r
+skimr::skim(dat)
+```
+
+## Column type audit
+
+Review all variable types carefully.
+
+Common issues:
+
+* IDs imported as numeric instead of factor.
+* Categorical variables imported as character.
+* Dates imported as text.
+
+```r
+tibble(
+  variable = names(dat),
+  class = sapply(dat, class)
+)
+```
+
+## Save imported dataset
+
+This step creates a standardised copy of the raw data for downstream analyses.
+
+No transformations occur here.
+
+```r
+write_csv(
+  dat,
+  here::here(
+    "data",
+    "processed",
+    "01_imported_data.csv"
+  )
+)
+```
+
+## Session information
+
+```r
+sessionInfo()
+```
+
+## Next step
+
+Proceed to:
+
+`02_cleaning.qmd`
+
+All data cleaning, variable creation, recoding, and filtering should occur there.
