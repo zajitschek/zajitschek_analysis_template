@@ -1,1 +1,65 @@
+---
+title: "00 Project Setup"
+format: html
+toc: true
+---
 
+## Purpose
+
+Run this document when opening the project for the first time only.
+
+This document:
+
+- checks folder structure
+- installs missing packages
+- restores the renv environment
+- verifies that the project works
+
+## Check folders
+
+```{r}
+required_dirs <- c(
+  "data/raw",
+  "data/processed",
+  "data/metadata",
+  "scripts",
+  "figures",
+  "tables",
+  "results",
+  "manuscript"
+)
+
+missing_dirs <- required_dirs[
+  !dir.exists(required_dirs)
+]
+
+if (length(missing_dirs) == 0) {
+  message("All required folders exist.")
+} else {
+  message("Missing folders:\n", paste(missing_dirs, collapse = "\n"))
+}
+
+## Install renv
+
+```{r}
+if (!requireNamespace("renv", quietly = TRUE)) {
+  install.packages("renv")
+}
+```
+## Restore package versions
+
+```{r}
+if (file.exists("renv.lock")) {
+  renv::restore(prompt = FALSE)
+}
+```
+
+## Test project setup
+
+```{r}
+source(here::here("scripts", "_setup.R"))
+
+sessionInfo()
+```
+
+If this chunk runs successfully, the project is correctly configured.
