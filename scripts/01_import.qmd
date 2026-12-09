@@ -58,6 +58,44 @@ dat <- readr::read_csv(
 )
 ```
 
+## Metadata/dictionary check
+
+```r
+dictionary <-
+  readr::read_csv(
+    here::here(
+      "data",
+      "metadata",
+      "data_dictionary.csv"
+    )
+  )
+
+dictionary
+```
+
+Identify variables present in the dataset that are not yet documented in the data dictionary:
+
+```r
+anti_join(
+  tibble(variable = names(dat)),
+  dictionary,
+  by = "variable"
+)
+```
+
+### Mandatory metadata check
+
+```r
+missing_metadata <-
+  setdiff(
+    names(dat),
+    dictionary$variable
+  )
+
+missing_metadata
+```
+If this returns anything, you should update the dictionary (data/metadata/data_dictionary.csv) before proceeding.
+
 ## Dataset dimensions
 
 ```r
