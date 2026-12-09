@@ -9,7 +9,38 @@ The goals are:
 4. Long-term maintainability
 5. Publication readiness
 
-## Section 1. First-time setup**
+## Overview
+The standard workflow is:
+
+Create project repository from template on GitHub
+            ↓
+Clone repository to local computer
+            ↓
+Complete project metadata
+(project_info.yml)
+            ↓
+Run project setup
+(00_project_setup.qmd)
+            ↓
+Import data
+(01_import.qmd)
+            ↓
+Clean data
+(02_cleaning.qmd)
+            ↓
+Exploratory data analysis
+(03_eda.qmd)
+            ↓
+Statistical analysis
+(04–07 analysis notebooks)
+            ↓
+Manuscript preparation
+(manuscript.qmd)
+            ↓
+Publish results
+(GitHub + GitHub Pages)
+
+## Section 1. First-time setup
 
 Install:
 
@@ -21,14 +52,15 @@ Verify Git installation in RStudio Console:
 ```r
 system("git --version")
 ```
-If a number is displayed, Git is installed.
-You will also need a [github.com](https://github.com) account.
+If a version number is displayed, Git is installed correctly.
+You will also need a GitHub account:
+<https://github.com>
 
-## Section 2: Creating a new analysis project
+## Section 2. Create a new analysis project
 
-In GitHub (on [github.com](https://github.com)):
+On GitHub (on [github.com](https://github.com)):
 
-1. Use this template (`zajitschek_analysis_template`)
+1. Navigate to the template repository: zajitschek/zajitschek_analysis_template
 2. Click the green **"Use this template"** button (top-right of the repo page)
 3. Fill in the details:
 
@@ -37,11 +69,11 @@ In GitHub (on [github.com](https://github.com)):
    - **Visibility:** Choose Public or Private
 4. Click **"Create repository from template"**
 
-This will create a standalone, independent repository named `ProjectName`, including all the files.
+This creates a standalone, independent project repository named `ProjectName`, containing the complete template structure and files.
 
-## Section 3: Clone the repository to your local computer
+## Section 3. Clone the repository to your local computer
 
-### Steps in RStudio:
+### In RStudio:
 
 1. Go to **File** → **New Project…**
 2. Select **Version control**
@@ -52,29 +84,239 @@ https://github.com/YOUR_USERNAME/ProjectName.git
 
 
 
-5. Choose a **Project directory name** (where it will be saved on your computer)
+5. Choose a **Project directory name** (where it will be saved locally, on your computer)
 6. Click **Create Project**
 
-RStudio will clone the repository and open it as a new project.
+RStudio will clone the repository and open it as a project.
 
-### Alternative: Using the "New Project" dialog directly
 
-If you already have a Git-controlled project folder on your local computer:
 
-1. **File** → **New Project…**
-2. Select **Existing Directory**
-3. Browse to where you want the project folder
+## Section 4. Complete project metadata
+Before importing any data, complete:
 
-RStudio will detect the `.git` folder and treat it as a Git project.
+data/metadata/project_info.yml
 
-Both methods work. The first option (Version Control → Git) is the cleanest and most straightforward for cloning from GitHub.
+This file serves as the central configuration file for the entire project.
 
-Open project. 
+It records:
 
-## Section 3: Setup project
-1. Open scripts/00_project_setup.qmd.
-2. Run all chunks.
+project metadata
+dataset locations
+response variables
+key predictors
+random effects
+planned analyses
 
-## Section 4: Start of analysis
-1. Open scripts/01_import.qmd.
-2. Begin analysis.
+## Section 5. Complete the data dictionary
+Open:
+
+data/metadata/data_dictionary.csv
+
+Document every variable used in the project. This is more detailed than in project_info.yml.
+
+## Section 6. Add raw data
+Place raw datasets in:
+
+data/raw/
+
+Raw files should never be edited manually after import.
+
+## Section 7. Setup project environment
+Open:
+
+scripts/00_project_setup.qmd
+
+Run all chunks.
+
+This step:
+
+- checks directory structure;
+- verifies project metadata;
+- restores package versions using renv;
+- confirms that required packages are available.
+
+Run this once after cloning the repository.
+
+## Section 8. Import data
+Open:
+
+scripts/01_import.qmd
+
+Import a dataset registered in:
+
+project_info.yml
+
+Outputs:
+data/processed/
+
+No cleaning should occur at this stage.
+
+## Section 9. Clean data
+Open:
+
+scripts/02_cleaning.qmd
+
+Typical tasks:
+
+- variable type conversion;
+- missing-value handling;
+- removal of impossible values;
+- creation of derived variables;
+- centering and scaling.
+
+Outputs:
+
+- survival_clean.csv
+- fecundity_clean.csv
+- metabolism_clean.csv
+
+or similarly named analysis-ready files.
+
+## Section 10. Exploratory data analysis
+
+Open:
+
+scripts/03_eda.qmd
+
+Objectives:
+
+- examine distributions;
+- explore missing data;
+- inspect relationships among variables;
+- identify potential modelling issues;
+- formulate statistical analyses.
+
+No formal hypothesis testing should occur in this notebook.
+
+Section 11. Statistical analysis
+
+Select the notebook appropriate for the analysis.
+
+GLM, LMM and GLMM
+scripts/04_lmm_glmm.qmd
+
+Recommended workflow:
+
+Model
+↓
+Diagnostics
+↓
+joint_tests()
+↓
+emmeans()
+↓
+Predictions
+↓
+Publication figures
+ 
+Survival analysis
+scripts/05_survival.qmd
+
+Includes:
+
+coxph
+coxme
+proportional hazards diagnostics
+alternatives when proportional hazards assumptions are violated
+Generalised additive models
+scripts/06_gam.qmd
+
+Includes:
+
+GAMs
+GAMMs
+smooth interactions
+model comparison
+visualisation
+Meta-analysis
+scripts/07_meta_analysis.qmd
+
+Includes:
+
+metafor
+multilevel meta-analysis
+publication bias assessment
+orchard plots
+Section 12. Manuscript preparation
+
+Open:
+
+manuscript/manuscript.qmd
+
+Use outputs generated during analysis:
+
+results/
+ 
+figures/
+ 
+tables/
+
+to prepare the manuscript.
+
+Section 13. Collaboration workflow
+
+Read:
+
+docs/collaboration.qmd
+
+for detailed Git and GitHub guidance.
+
+**Recommended workflow:**
+
+Pull changes
+      ↓
+Create branch
+      ↓
+Make edits
+      ↓
+Commit
+      ↓
+Push
+      ↓
+Pull request
+      ↓
+Merge to main
+Section 14. Publishing results
+
+Render the project:
+
+Render Project
+
+or
+
+quarto render
+
+Rendered files can be published through GitHub Pages.
+
+Recommended deployment:
+
+Settings
+→ Pages
+→ Deploy from branch
+→ main
+→ /docs
+
+Result:
+
+https://USERNAME.github.io/PROJECT_NAME
+
+## Summary Checklist
+
+Before analysis:
+
+- Repository created from template.
+- Repository cloned locally.
+- project_info.yml completed.
+- data_dictionary.csv completed.
+- Raw datasets added.
+- 00_project_setup.qmd successfully run.
+
+Before publication:
+
+- Analyses fully reproducible.
+- Outputs saved in results/.
+- Figures saved in figures/.
+- Tables saved in tables/.
+- Manuscript updated.
+- Repository pushed to GitHub.
+- Website rendered and published.
