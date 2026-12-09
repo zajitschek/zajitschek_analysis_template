@@ -1,1 +1,451 @@
+---
+title: "03 Exploratory Data Analysis"
+author: "Zajitschek Analysis Template"
+format:
+  html:
+    toc: true
+    code-fold: true
+execute:
+  warning: false
+  message: false
+---
 
+## Purpose
+
+This notebook explores the cleaned dataset prior to formal statistical analysis.
+
+Objectives:
+
+* Understand variable distributions.
+* Examine missingness and balance.
+* Identify outliers and anomalies.
+* Visualise relationships among variables.
+* Assess whether planned statistical models are appropriate.
+
+No formal hypothesis testing should be conducted in this notebook.
+
+## Load project setup
+
+```r
+source(
+  here::here(
+    "scripts",
+    "_setup.R"
+  )
+)
+```
+
+## Load cleaned dataset
+
+```r
+dat <-
+  readr::read_csv(
+    here::here(
+      "data",
+      "processed",
+      "02_clean_data.csv"
+    )
+  )
+```
+
+## Project information
+
+```r
+project_info <-
+  yaml::read_yaml(
+    here::here(
+      "data",
+      "metadata",
+      "project_info.yml"
+    )
+  )
+
+project_info
+```
+
+## Dataset overview
+
+### Number of observations
+
+```r
+nrow(dat)
+```
+
+### Number of variables
+
+```r
+ncol(dat)
+```
+
+### Variable names
+
+```r
+names(dat)
+```
+
+### Data structure
+
+```r
+glimpse(dat)
+```
+
+### General data summary
+
+```r
+skimr::skim(dat)
+```
+
+## Missing data
+
+### Missingness summary
+
+```r
+naniar::miss_var_summary(dat)
+```
+
+### Missingness plot
+
+```r
+naniar::vis_miss(dat)
+```
+
+Interpret:
+
+* Are missing values rare?
+* Are missing values concentrated in particular variables?
+* Could missingness bias analyses?
+
+## Sample sizes
+
+Important for experimental designs.
+
+### Sex
+
+```r
+table(dat$sex)
+```
+
+### Sleep treatment
+
+```r
+table(dat$sleep)
+```
+
+### Sex × sleep
+
+```r
+table(
+  dat$sex,
+  dat$sleep
+)
+```
+
+Check for severe imbalance among treatment groups.
+
+## Continuous variable distributions
+
+Replace variable names as required.
+
+### Diet quality
+
+```r
+ggplot(
+  dat,
+  aes(diet)
+) +
+  geom_histogram(
+    bins = 30
+  )
+
+ggplot(
+  dat,
+  aes(sample = diet)
+) +
+  stat_qq() +
+  stat_qq_line()
+```
+
+### Lifespan
+
+```r
+ggplot(
+  dat,
+  aes(lifespan)
+) +
+  geom_histogram(
+    bins = 30
+  )
+
+ggplot(
+  dat,
+  aes(sample = lifespan)
+) +
+  stat_qq() +
+  stat_qq_line()
+```
+
+### Fecundity
+
+```r
+ggplot(
+  dat,
+  aes(offspring)
+) +
+  geom_histogram(
+    bins = 30
+  )
+```
+
+Questions:
+
+* Is the response approximately normal?
+* Is a count distribution more appropriate?
+* Is there strong skew?
+
+## Outlier assessment
+
+Visual inspection should always precede removal.
+
+### Diet
+
+```r
+ggplot(
+  dat,
+  aes(
+    y = diet
+  )
+) +
+  geom_boxplot()
+```
+
+### Lifespan
+
+```r
+ggplot(
+  dat,
+  aes(
+    y = lifespan
+  )
+) +
+  geom_boxplot()
+```
+
+### Fecundity
+
+```r
+ggplot(
+  dat,
+  aes(
+    y = offspring
+  )
+) +
+  geom_boxplot()
+```
+
+## Pairwise relationships
+
+For moderate-sized datasets.
+
+```r
+GGally::ggpairs(
+  dat %>%
+    select(
+      where(is.numeric)
+    )
+)
+```
+
+Questions:
+
+* Are predictors highly correlated?
+* Are there nonlinear patterns?
+* Are there obvious clusters?
+
+### Correlation matrix
+
+```r
+cor_matrix <-
+  dat %>%
+  select(
+    where(is.numeric)
+  ) %>%
+  cor(
+    use = "pairwise.complete.obs"
+  )
+
+round(
+  cor_matrix,
+  2
+)
+```
+
+High correlations among predictors may indicate multicollinearity.
+
+## Response by treatment groups
+
+Useful before fitting GLMMs.
+
+### Fecundity by sex
+
+```r
+ggplot(
+  dat,
+  aes(
+    sex,
+    offspring
+  )
+) +
+  geom_boxplot()
+```
+
+### Fecundity by sleep treatment
+
+```r
+ggplot(
+  dat,
+  aes(
+    sleep,
+    offspring
+  )
+) +
+  geom_boxplot()
+```
+
+### Fecundity by sex and sleep
+
+```r
+ggplot(
+  dat,
+  aes(
+    sleep,
+    offspring,
+    colour = sex
+  )
+) +
+  geom_jitter(
+    width = 0.15,
+    alpha = 0.4
+  )
+```
+
+## Preliminary interaction visualisation
+
+These plots are exploratory only.
+
+No statistical inference should be made.
+
+```r
+ggplot(
+  dat,
+  aes(
+    diet_c,
+    offspring,
+    colour = sleep
+  )
+) +
+  geom_point(
+    alpha = 0.3
+  ) +
+  geom_smooth(
+    method = "loess",
+    se = TRUE
+  ) +
+  facet_wrap(~sex)
+```
+
+Questions:
+
+* Does sleep alter the diet relationship?
+* Does this differ between sexes?
+* Are nonlinear patterns visible?
+
+## Random effects structure
+
+If family, population or block are included later.
+
+### Individuals per family
+
+```r
+table(dat$family)
+summary(
+  table(dat$family)
+)
+```
+
+Questions:
+
+* Are there sufficient replicates within groups?
+* Are some groups severely underrepresented?
+
+## Distribution choice assessment
+
+Example for count responses.
+
+```r
+mean(dat$offspring)
+var(dat$offspring)
+```
+
+Interpret:
+
+If:
+
+Variance is much greater than Mean
+
+consider:
+
+Negative binomial GLMM
+
+rather than:
+
+Poisson GLMM
+
+## EDA conclusions
+
+Summarise major findings here.
+
+Example:
+
+* Data were approximately balanced across treatments.
+* Diet quality was approximately normally distributed.
+* Fecundity exhibited strong right skew.
+* Variance substantially exceeded the mean.
+* A negative-binomial GLMM appears appropriate.
+* Preliminary plots suggested a potential sex × diet × sleep interaction.
+* Random-effect group sizes were adequate for mixed modelling.
+
+## Analysis plan
+
+Specify the planned model before fitting it.
+
+Example:
+
+* Response: `offspring_number`
+* Fixed effects: `sex`, `sleep`, `diet_c`
+* Interaction structure: `sex * diet_c * sleep`
+* Random effects: `(1 | family)`
+* Distribution: negative binomial
+
+## Save EDA report metadata
+
+```r
+writeLines(
+  c(
+    paste("Date:", Sys.Date()),
+    paste("Rows:", nrow(dat)),
+    paste("Columns:", ncol(dat))
+  ),
+  here::here(
+    "results",
+    "eda_summary.txt"
+  )
+)
+```
+
+## Next step
+
+Proceed to:
+
+`04_lmm_glmm.qmd`
+
+Formal hypothesis testing begins only after EDA is complete.
