@@ -1,1 +1,69 @@
+# Workflow Guide
+This document describes the complete workflow for data analysis using the Zajitschek Lab template repository.
+
+The goals are:
+
+1. Reproducibility
+2. Transparency
+3. Collaboration
+4. Long-term maintainability
+5. Publication readiness
+
+## Section 1
+**First-time setup**
+
+Install:
+
+* R
+* RStudio
+* Git
+
+Verify Git installation in RStudio Console:
+```
+system("git --version")
+```
+If a number is displayed, Git is installed.
+
+## Section 2
+**Creating a new analysis project**
+
+In GitHub (on github.com):
+1. Use this template ('zajitschek_analysis_template')
+2. Click the green “Use this template” button (top-right of the repo page)
+
+3. Fill in the details:
+
+Repository name: *ProjectName* (substitute *ProjectName* with your own project name)
+Description: (optional)
+Visibility: Choose Public or Private
+Click “Create repository from template”
+
+This will create a standalone, independent repo, named *ProjectName*, including all the files.
+
+## Section 3
+**Clone repository on your own/local computer**
+
+**Steps in RStudio:**
+1. Go to File → New Project…
+2. Select Version control
+3. Choose Git
+4. Enter the repository URL:
+
+https://github.com/*YOUR_USERNAME*/*ProjectName*.git
+
+5. Choose a Project directory name (where it will be saved on your computer)
+6. Click Create Project
+  
+RStudio will clone the repository and open it as a new project.
+
+**Alternative: Using the “New Project” dialog directly, if you already have a git-cntrolled project folder on your local computer:**
+1. File → New Project…
+2. Select Existing Directory
+3. Browse to where you want the project folder
+
+RStudio will detect the .git folder and treat it as a Git project
+
+Both methods work. The first option (Version Control → Git) is the cleanest and most straightforward for cloning from GitHub.
+
+Open project. 
 
