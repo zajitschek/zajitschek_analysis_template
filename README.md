@@ -24,15 +24,19 @@ docs/workflow.qmd
 analysis-template/
 
 ├── README.md
-├── analysis-template.Rproj
-├── renv.lock
-
+  
 ├── data/
+  
 │   ├── raw/
+  
 │   ├── processed/
+  
 │   └── metadata/
+  
 │
+  
 ├── scripts/
+  
 │   ├── 01_import.qmd
 │   ├── 02_cleaning.qmd
 │   ├── 03_eda.qmd
