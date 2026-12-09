@@ -20,6 +20,22 @@ Template repository for reproducible biological data analysis in R.
 docs/workflow.qmd
 <br></br>
 
+**Project configuration**
+Before importing or analysing data, complete:
+
+data/metadata/project_info.yml
+
+This file contains:
+
+- project metadata
+- dataset registry
+- response variables
+- primary predictors
+- random effects
+- planned analyses
+
+The workflow guide explains how to populate and use this file.
+
 **Repository structure**
 
 analysis-template/
