@@ -22,6 +22,7 @@ Verify Git installation in RStudio Console:
 system("git --version")
 ```
 If a number is displayed, Git is installed.
+You will also need a [github.com](https://github.com) account.
 
 ## Section 2: Creating a new analysis project
 
