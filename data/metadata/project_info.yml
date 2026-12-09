@@ -1,12 +1,42 @@
 project_name: [project name]
 
-principal_investigator: [your name]
+principal_investigator: [PI's name]
 
-date_created: [date in format: yyyy-mm-dd, e.g. 2026-12-09]
+date_created: [date] (in yyy-mm-dd format, e.g. 2026-11-26)
+
+description: >
+  Effects of sleep disruption and diet quality on
+  lifespan, fecundity, and metabolism.
+
+species: Drosophila melanogaster
+
+experiment_start: [date] (in yyy-mm-dd format, e.g. 2026-11-26)
+
+experiment_end: [date] (in yyy-mm-dd format, e.g. 2026-11-26)
+
+lead_analyst: [lead analyst's name]
+
+datasets:
+
+  survival:
+    raw_file: survival_raw.csv
+    processed_file: survival_clean.csv
+    response: lifespan
+
+  fecundity:
+    raw_file: fecundity_raw.csv
+    processed_file: fecundity_clean.csv
+    response: offspring_number
+
+  metabolism:
+    raw_file: metabolism_raw.csv
+    processed_file: metabolism_clean.csv
+    response: metabolic_rate
 
 response_variables:
   - lifespan
   - offspring_number
+  - metabolic_rate
 
 primary_predictors:
   - sex
@@ -15,3 +45,18 @@ primary_predictors:
 
 random_effects:
   - vial
+
+analysis_plan:
+
+  lifespan:
+    method: coxph
+    interaction: sex*diet*sleep
+
+  fecundity:
+    method: glmmTMB
+    family: nbinom2
+    interaction: sex*diet*sleep
+
+  metabolism:
+    method: lmer
+    interaction: sex*diet*sleep
