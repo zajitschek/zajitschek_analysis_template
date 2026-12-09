@@ -1,4 +1,17 @@
-# Workflow Guide
+---
+title: "Workflow Guide"
+author: "Zajitschek Lab"
+format:
+  html:
+    toc: true
+    code-fold: true
+execute:
+  warning: false
+  message: false
+---
+
+## Purpose
+
 This document describes the complete workflow for data analysis using the Zajitschek Lab template repository.
 
 The goals are:
@@ -6,317 +19,306 @@ The goals are:
 1. Reproducibility
 2. Transparency
 3. Collaboration
-4. Long-term maintainability
+4. Long term maintainability
 5. Publication readiness
 
 ## Overview
-The standard workflow is:
 
-Create project repository from template on GitHub
-            ↓
-Clone repository to local computer
-            ↓
-Complete project metadata
-(project_info.yml)
-            ↓
-Run project setup
-(00_project_setup.qmd)
-            ↓
-Import data
-(01_import.qmd)
-            ↓
-Clean data
-(02_cleaning.qmd)
-            ↓
-Exploratory data analysis
-(03_eda.qmd)
-            ↓
-Statistical analysis
-(04–07 analysis notebooks)
-            ↓
-Manuscript preparation
-(manuscript.qmd)
-            ↓
-Publish results
-(GitHub + GitHub Pages)
+The standard workflow runs in sequence:
 
-## Section 1. First-time setup
+1. Create project repository from template on GitHub
+2. Clone repository to local computer
+3. Complete project metadata (`project_info.yml`)
+4. Run project setup (`00_project_setup.qmd`)
+5. Import data (`01_import.qmd`)
+6. Clean data (`02_cleaning.qmd`)
+7. Exploratory data analysis (`03_eda.qmd`)
+8. Statistical analysis (`04` to `07` analysis notebooks)
+9. Manuscript preparation (`manuscript.qmd`)
+10. Publish results (GitHub and GitHub Pages)
+
+## Section 1. First time setup
 
 Install:
 
-- R
-- RStudio
-- Git
+* R
+* RStudio
+* Git
 
 Verify Git installation in RStudio Console:
+
 ```r
 system("git --version")
 ```
+
 If a version number is displayed, Git is installed correctly.
+
 You will also need a GitHub account:
+
 <https://github.com>
 
 ## Section 2. Create a new analysis project
 
-On GitHub (on [github.com](https://github.com)):
+On GitHub (<https://github.com>):
 
-1. Navigate to the template repository: zajitschek/zajitschek_analysis_template
-2. Click the green **"Use this template"** button (top-right of the repo page)
+1. Navigate to the template repository: `zajitschek/zajitschek_analysis_template`
+2. Click the green **Use this template** button (top right of the repository page)
 3. Fill in the details:
-
-   - **Repository name:** `ProjectName` (replace `ProjectName` with your own project name)
-   - **Description:** (optional)
-   - **Visibility:** Choose Public or Private
-4. Click **"Create repository from template"**
+   * **Repository name:** `ProjectName` (replace `ProjectName` with your own project name)
+   * **Description:** (optional)
+   * **Visibility:** Choose Public or Private
+4. Click **Create repository from template**
 
 This creates a standalone, independent project repository named `ProjectName`, containing the complete template structure and files.
 
 ## Section 3. Clone the repository to your local computer
 
-### In RStudio:
+### In RStudio
 
-1. Go to **File** → **New Project…**
+1. Go to **File** -> **New Project...**
 2. Select **Version control**
 3. Choose **Git**
 4. Enter the repository URL:
 
-https://github.com/YOUR_USERNAME/ProjectName.git
+```text
+[https://github.com/YOUR_USERNAME/ProjectName.git](https://github.com/YOUR_USERNAME/ProjectName.git)
+```
 
-
-
-5. Choose a **Project directory name** (where it will be saved locally, on your computer)
+5. Choose a **Project directory name** (where it will be saved locally on your computer)
 6. Click **Create Project**
 
 RStudio will clone the repository and open it as a project.
 
-
-
 ## Section 4. Complete project metadata
+
 Before importing any data, complete:
 
-data/metadata/project_info.yml
+`data/metadata/project_info.yml`
 
 This file serves as the central configuration file for the entire project.
 
 It records:
 
-project metadata
-dataset locations
-response variables
-key predictors
-random effects
-planned analyses
+* project metadata
+* dataset locations
+* response variables
+* key predictors
+* random effects
+* planned analyses
 
 ## Section 5. Complete the data dictionary
+
 Open:
 
-data/metadata/data_dictionary.csv
+`data/metadata/data_dictionary.csv`
 
-Document every variable used in the project. This is more detailed than in project_info.yml.
+Document every variable used in the project. This is more detailed than in `project_info.yml`.
 
 ## Section 6. Add raw data
+
 Place raw datasets in:
 
-data/raw/
+`data/raw/`
 
 Raw files should never be edited manually after import.
 
 ## Section 7. Setup project environment
+
 Open:
 
-scripts/00_project_setup.qmd
+`scripts/00_project_setup.qmd`
 
 Run all chunks.
 
 This step:
 
-- checks directory structure;
-- verifies project metadata;
-- restores package versions using renv;
-- confirms that required packages are available.
+* checks directory structure
+* verifies project metadata
+* restores package versions using `renv`
+* confirms that required packages are available
 
 Run this once after cloning the repository.
 
 ## Section 8. Import data
+
 Open:
 
-scripts/01_import.qmd
+`scripts/01_import.qmd`
 
 Import a dataset registered in:
 
-project_info.yml
+`project_info.yml`
 
 Outputs:
-data/processed/
+
+`data/processed/`
 
 No cleaning should occur at this stage.
 
 ## Section 9. Clean data
+
 Open:
 
-scripts/02_cleaning.qmd
+`scripts/02_cleaning.qmd`
 
 Typical tasks:
 
-- variable type conversion;
-- missing-value handling;
-- removal of impossible values;
-- creation of derived variables;
-- centering and scaling.
+* variable type conversion
+* missing value handling
+* removal of impossible values
+* creation of derived variables
+* centring and scaling
 
 Outputs:
 
-- survival_clean.csv
-- fecundity_clean.csv
-- metabolism_clean.csv
+* `survival_clean.csv`
+* `fecundity_clean.csv`
+* `metabolism_clean.csv`
 
-or similarly named analysis-ready files.
+or similarly named analysis ready files.
 
 ## Section 10. Exploratory data analysis
 
 Open:
 
-scripts/03_eda.qmd
+`scripts/03_eda.qmd`
 
 Objectives:
 
-- examine distributions;
-- explore missing data;
-- inspect relationships among variables;
-- identify potential modelling issues;
-- formulate statistical analyses.
+* examine distributions
+* explore missing data
+* inspect relationships among variables
+* identify potential modelling issues
+* formulate statistical analyses
 
 No formal hypothesis testing should occur in this notebook.
 
-Section 11. Statistical analysis
+## Section 11. Statistical analysis
 
 Select the notebook appropriate for the analysis.
 
-GLM, LMM and GLMM
-scripts/04_lmm_glmm.qmd
+### GLM, LMM and GLMM
+
+`scripts/04_lmm_glmm.qmd`
 
 Recommended workflow:
 
-Model
-↓
-Diagnostics
-↓
-joint_tests()
-↓
-emmeans()
-↓
-Predictions
-↓
-Publication figures
- 
-Survival analysis
-scripts/05_survival.qmd
+1. Model
+2. Diagnostics
+3. `joint_tests()`
+4. `emmeans()`
+5. Predictions
+6. Publication figures
+
+### Survival analysis
+
+`scripts/05_survival.qmd`
 
 Includes:
 
-coxph
-coxme
-proportional hazards diagnostics
-alternatives when proportional hazards assumptions are violated
-Generalised additive models
-scripts/06_gam.qmd
+* `coxph`
+* `coxme`
+* proportional hazards diagnostics
+* alternatives when proportional hazards assumptions are violated
+
+### Generalised additive models
+
+`scripts/06_gam.qmd`
 
 Includes:
 
-GAMs
-GAMMs
-smooth interactions
-model comparison
-visualisation
-Meta-analysis
-scripts/07_meta_analysis.qmd
+* GAMs
+* GAMMs
+* smooth interactions
+* model comparison
+* visualisation
+
+### Meta analysis
+
+`scripts/07_meta_analysis.qmd`
 
 Includes:
 
-metafor
-multilevel meta-analysis
-publication bias assessment
-orchard plots
-Section 12. Manuscript preparation
+* `metafor`
+* multilevel meta analysis
+* publication bias assessment
+* orchard plots
+
+## Section 12. Manuscript preparation
 
 Open:
 
-manuscript/manuscript.qmd
+`manuscript/manuscript.qmd`
 
 Use outputs generated during analysis:
 
-results/
- 
-figures/
- 
-tables/
+* `results/`
+* `figures/`
+* `tables/`
 
 to prepare the manuscript.
 
-Section 13. Collaboration workflow
+## Section 13. Collaboration workflow
 
 Read:
 
-docs/collaboration.qmd
+`docs/collaboration.qmd`
 
 for detailed Git and GitHub guidance.
 
 **Recommended workflow:**
 
-Pull changes
-      ↓
-Create branch
-      ↓
-Make edits
-      ↓
-Commit
-      ↓
-Push
-      ↓
-Pull request
-      ↓
-Merge to main
-Section 14. Publishing results
+1. Pull changes
+2. Create branch
+3. Make edits
+4. Commit
+5. Push
+6. Pull request
+7. Merge to main
+
+## Section 14. Publishing results
 
 Render the project:
 
-Render Project
+**Render Project**
 
 or
 
+```bash
 quarto render
+```
 
 Rendered files can be published through GitHub Pages.
 
 Recommended deployment:
 
-Settings
-→ Pages
-→ Deploy from branch
-→ main
-→ /docs
+1. **Settings**
+2. **Pages**
+3. **Deploy from branch**
+4. **main**
+5. **/docs**
 
 Result:
 
-https://USERNAME.github.io/PROJECT_NAME
+<https://USERNAME.github.io/PROJECT_NAME>
 
-## Summary Checklist
+## Summary checklist
 
-Before analysis:
+### Before analysis
 
-- Repository created from template.
-- Repository cloned locally.
-- project_info.yml completed.
-- data_dictionary.csv completed.
-- Raw datasets added.
-- 00_project_setup.qmd successfully run.
+* Repository created from template.
+* Repository cloned locally.
+* `project_info.yml` completed.
+* `data_dictionary.csv` completed.
+* Raw datasets added.
+* `00_project_setup.qmd` successfully run.
 
-Before publication:
+### Before publication
 
-- Analyses fully reproducible.
-- Outputs saved in results/.
-- Figures saved in figures/.
-- Tables saved in tables/.
-- Manuscript updated.
-- Repository pushed to GitHub.
-- Website rendered and published.
+* Analyses fully reproducible.
+* Outputs saved in `results/`.
+* Figures saved in `figures/`.
+* Tables saved in `tables/`.
+* Manuscript updated.
+* Repository pushed to GitHub.
+* Website rendered and published.
