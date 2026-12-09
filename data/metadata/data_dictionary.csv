@@ -1,6 +1,7 @@
-create csv with columns:
-- variable
-- description
-- units
-- allowed_values
-- notes
+﻿variable,description,units,type,allowed_values,levels,notes
+ID,Vial identifier,NA,factor,unique,N,Experimental vial ID
+sex,Biological sex,NA,factor,"male,female",2,Recorded at eclosion
+diet,Diet characteristic,yeast content,numeric,"0.5, 1, 1.5",3,Continuous
+sleep,Sleep treatment,NA,factor,"control, disrupted",2,Experimental treatment
+lifespan,Survival time,days,numeric,positive,NA,Adult lifespan
+status,Survival status,NA,integer,"0,1",2,1 = dead
