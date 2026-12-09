@@ -9,59 +9,64 @@ The goals are:
 4. Long-term maintainability
 5. Publication readiness
 
-## Section 1
-**First-time setup**
+## Section 1. First-time setup**
 
 Install:
 
-* R
-* RStudio
-* Git
+- R
+- RStudio
+- Git
 
 Verify Git installation in RStudio Console:
-```
+```r
 system("git --version")
 ```
 If a number is displayed, Git is installed.
 
-## Section 2
-**Creating a new analysis project**
+## Section 2: Creating a new analysis project
 
-In GitHub (on github.com):
-1. Use this template ('zajitschek_analysis_template')
-2. Click the green “Use this template” button (top-right of the repo page)
+In GitHub (on [github.com](https://github.com)):
 
+1. Use this template (`zajitschek_analysis_template`)
+2. Click the green **"Use this template"** button (top-right of the repo page)
 3. Fill in the details:
 
-Repository name: *ProjectName* (substitute *ProjectName* with your own project name)
-Description: (optional)
-Visibility: Choose Public or Private
-Click “Create repository from template”
+   - **Repository name:** `ProjectName` (replace `ProjectName` with your own project name)
+   - **Description:** (optional)
+   - **Visibility:** Choose Public or Private
+4. Click **"Create repository from template"**
 
-This will create a standalone, independent repo, named *ProjectName*, including all the files.
+This will create a standalone, independent repository named `ProjectName`, including all the files.
 
-## Section 3
-**Clone repository on your own/local computer**
+## Section 3: Clone the repository to your local computer
 
-**Steps in RStudio:**
-1. Go to File → New Project…
-2. Select Version control
-3. Choose Git
+### Steps in RStudio:
+
+1. Go to **File** → **New Project…**
+2. Select **Version control**
+3. Choose **Git**
 4. Enter the repository URL:
 
-https://github.com/*YOUR_USERNAME*/*ProjectName*.git
+https://github.com/YOUR_USERNAME/ProjectName.git
 
-5. Choose a Project directory name (where it will be saved on your computer)
-6. Click Create Project
-  
+
+
+5. Choose a **Project directory name** (where it will be saved on your computer)
+6. Click **Create Project**
+
 RStudio will clone the repository and open it as a new project.
 
-**Alternative: Using the “New Project” dialog directly, if you already have a git-cntrolled project folder on your local computer:**
-1. File → New Project…
-2. Select Existing Directory
+### Alternative: Using the "New Project" dialog directly
+
+If you already have a Git-controlled project folder on your local computer:
+
+1. **File** → **New Project…**
+2. Select **Existing Directory**
 3. Browse to where you want the project folder
 
-RStudio will detect the .git folder and treat it as a Git project
+RStudio will detect the `.git` folder and treat it as a Git project.
+
+Both methods work. The first option (**Version control** → **Git**) is the cleanest and most straightforward for cloning from GitHub.
 
 Both methods work. The first option (Version Control → Git) is the cleanest and most straightforward for cloning from GitHub.
 
