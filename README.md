@@ -27,37 +27,37 @@ analysis-template/
   
 ├── data/
   
-│     ├── raw/
+│      ├── raw/
   
-│     ├── processed/
+│      ├── processed/
   
-│     └── metadata/
+│      └── metadata/
   
 │
   
 ├── scripts/
   
-│     ├── 01_import.qmd
+│      ├── 01_import.qmd
   
-│     ├── 02_cleaning.qmd
+│      ├── 02_cleaning.qmd
   
-│     ├── 03_eda.qmd
+│      ├── 03_eda.qmd
   
-│     ├── 04_lmm_glmm.qmd
+│      ├── 04_lmm_glmm.qmd
   
-│     ├── 05_survival.qmd
+│      ├── 05_survival.qmd
   
-│     ├── 06_gam.qmd
+│      ├── 06_gam.qmd
   
-│     └── 07_meta_analysis.qmd
+│      └── 07_meta_analysis.qmd
   
 │
   
 ├── manuscript/
   
-│     ├── manuscript.qmd
+│      ├── manuscript.qmd
   
-│     └── references.bib
+│      └── references.bib
   
 │
   
