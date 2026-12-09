@@ -38,6 +38,8 @@ analysis-template/
 │
   
 ├── scripts/
+
+│      ├── 00_project_setup.qmd
   
 │      ├── 01_import.qmd
   
