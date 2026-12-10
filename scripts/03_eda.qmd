@@ -4,27 +4,33 @@ author: "Zajitschek Lab Analysis Template"
 format:
   html:
     toc: true
-    code-fold: true
+    code:
+      fold: true
 execute:
   warning: false
   message: false
 ---
 
-## Purpose
+# Purpose
 
-This notebook explores the cleaned dataset prior to formal statistical analysis.
+This notebook explores a cleaned dataset prior to formal statistical analysis.
+
+If your project has multiple datasets (for example `fecundity` and `metabolism`) and you want every EDA published as its own HTML page on GitHub Pages, duplicate this template as `03a_eda_fecundity.qmd` and `03b_eda_metabolism.qmd`.
 
 Objectives:
 
-* Understand variable distributions.
-* Examine missingness and balance.
-* Identify outliers and anomalies.
-* Visualise relationships among variables.
-* Assess whether planned statistical models are appropriate.
+* understand variable distributions;
+* assess sample sizes and balance;
+* identify outliers and anomalies;
+* evaluate missingness;
+* visualise relationships among variables;
+* inform model selection.
 
 No formal hypothesis testing should be conducted in this notebook.
 
-## Load project setup
+---
+
+# Load project setup
 
 ```r
 source(
@@ -35,20 +41,9 @@ source(
 )
 ```
 
-## Load cleaned dataset
+---
 
-```r
-dat <-
-  readr::read_csv(
-    here::here(
-      "data",
-      "processed",
-      "02_clean_data.csv"
-    )
-  )
-```
-
-## Project information
+# Load project configuration
 
 ```r
 project_info <-
@@ -59,192 +54,297 @@ project_info <-
       "project_info.yml"
     )
   )
+```
 
+---
+
+# Select dataset
+
+This notebook can be applied to any processed dataset registered in `data/metadata/project_info.yml`.
+
+Here, `"survival"` is only an example placeholder. Replace `"survival"` with the exact dataset key defined under `datasets:` in `project_info.yml` (for example `"fecundity"`, `"metabolism"`, or `"mynewdataset"`).
+
+Check available dataset keys:
+
+```r
+names(project_info$datasets)
+```
+
+Examples:
+
+```r
+dataset_name <- "fecundity"
+```
+
+```r
+dataset_name <- "metabolism"
+```
+
+```r
+dataset_name <- "mynewdataset"
+```
+
+Set `dataset_name` and load its processed file into `dat`:
+
+```r
+dataset_name <- "survival"
+
+if (!dataset_name %in% names(project_info$datasets)) {
+  stop(
+    paste0(
+      "Dataset '",
+      dataset_name,
+      "' is not registered in project_info$datasets. Available names: ",
+      paste(names(project_info$datasets), collapse = ", ")
+    )
+  )
+}
+
+processed_file <-
+  project_info$datasets[[dataset_name]]$processed_file
+
+dat <-
+  readr::read_csv(
+    here::here(
+      "data",
+      "processed",
+      processed_file
+    )
+  )
+```
+
+## Optional: load all cleaned datasets into a named list
+
+For interactive work across multiple small datasets, you can enable (`eval: true`) or run this chunk manually to load every existing cleaned dataset into one scoped list (`clean_data$survival`, `clean_data$fecundity`, `clean_data$metabolism`) without creating colliding object names. Keep `eval: false` when rendering single-dataset HTML reports for GitHub Pages.
+
+```r
+#| eval: false
+clean_files <- purrr::map_chr(
+  project_info$datasets,
+  ~ here::here("data", "processed", .x$processed_file)
+)
+
+clean_data <- purrr::imap(
+  clean_files,
+  ~ if (file.exists(.x)) readr::read_csv(.x) else NULL
+)
+
+names(purrr::compact(clean_data))
+```
+
+---
+
+# Dataset summary
+
+```r
+cat(
+  "Dataset:",
+  dataset_name,
+  "\n"
+)
+
+cat(
+  "File:",
+  processed_file,
+  "\n"
+)
+
+cat(
+  "Rows:",
+  nrow(dat),
+  "\n"
+)
+
+cat(
+  "Columns:",
+  ncol(dat),
+  "\n"
+)
+```
+
+---
+
+# Project information
+
+```r
 project_info
 ```
 
-## Dataset overview
+---
 
-### Number of observations
-
-```r
-nrow(dat)
-```
-
-### Number of variables
-
-```r
-ncol(dat)
-```
-
-### Variable names
+# Variable names
 
 ```r
 names(dat)
 ```
 
-### Data structure
+---
+
+# Structure
 
 ```r
 glimpse(dat)
 ```
 
-### General data summary
+---
+
+# General summary
 
 ```r
 skimr::skim(dat)
 ```
 
-## Missing data
+---
 
-### Missingness summary
+# Missing data
+
+## Missingness summary
 
 ```r
 naniar::miss_var_summary(dat)
 ```
 
-### Missingness plot
+---
+
+## Missingness visualisation
 
 ```r
 naniar::vis_miss(dat)
 ```
 
-Interpret:
+Questions:
 
 * Are missing values rare?
-* Are missing values concentrated in particular variables?
+* Are particular variables affected?
 * Could missingness bias analyses?
 
-## Sample sizes
+---
 
-Important for experimental designs.
+# Sample sizes and balance
 
-### Sex
+Examine important grouping variables. Adjust column names (`sex`, `treatment`) as required for the chosen dataset.
+
+Examples:
 
 ```r
+#| eval: false
 table(dat$sex)
-```
 
-### Sleep treatment
+table(dat$treatment)
 
-```r
-table(dat$sleep)
-```
-
-### Sex × sleep
-
-```r
 table(
   dat$sex,
-  dat$sleep
+  dat$treatment
 )
-```
-
-Check for severe imbalance among treatment groups.
-
-## Continuous variable distributions
-
-Replace variable names as required.
-
-### Diet quality
-
-```r
-ggplot(
-  dat,
-  aes(diet)
-) +
-  geom_histogram(
-    bins = 30
-  )
-
-ggplot(
-  dat,
-  aes(sample = diet)
-) +
-  stat_qq() +
-  stat_qq_line()
-```
-
-### Lifespan
-
-```r
-ggplot(
-  dat,
-  aes(lifespan)
-) +
-  geom_histogram(
-    bins = 30
-  )
-
-ggplot(
-  dat,
-  aes(sample = lifespan)
-) +
-  stat_qq() +
-  stat_qq_line()
-```
-
-### Fecundity
-
-```r
-ggplot(
-  dat,
-  aes(offspring)
-) +
-  geom_histogram(
-    bins = 30
-  )
 ```
 
 Questions:
 
-* Is the response approximately normal?
-* Is a count distribution more appropriate?
-* Is there strong skew?
+* Are treatment groups balanced?
+* Are sample sizes adequate?
+* Are some categories very sparse?
 
-## Outlier assessment
+---
 
-Visual inspection should always precede removal.
+# Continuous variable distributions
 
-### Diet
+Review all continuous variables carefully.
 
-```r
-ggplot(
-  dat,
-  aes(
-    y = diet
-  )
-) +
-  geom_boxplot()
-```
-
-### Lifespan
+Identify numeric variables:
 
 ```r
-ggplot(
-  dat,
-  aes(
-    y = lifespan
+numeric_vars <-
+  names(
+    dat %>%
+      select(
+        where(is.numeric)
+      )
   )
-) +
-  geom_boxplot()
+
+numeric_vars
 ```
 
-### Fecundity
+---
+
+## Histograms
 
 ```r
-ggplot(
-  dat,
-  aes(
-    y = offspring
+for (v in numeric_vars) {
+  print(
+    ggplot(
+      dat,
+      aes(
+        .data[[v]]
+      )
+    ) +
+      geom_histogram(
+        bins = 30
+      ) +
+      labs(
+        x = v,
+        y = "Count"
+      )
   )
-) +
-  geom_boxplot()
+}
 ```
 
-## Pairwise relationships
+---
 
-For moderate-sized datasets.
+## Q-Q plots
+
+```r
+for (v in numeric_vars) {
+  print(
+    ggplot(
+      dat,
+      aes(
+        sample =
+          .data[[v]]
+      )
+    ) +
+      stat_qq() +
+      stat_qq_line() +
+      labs(
+        title = v
+      )
+  )
+}
+```
+
+Questions:
+
+* Are variables strongly skewed?
+* Are transformations required?
+* Are extreme observations present?
+
+---
+
+# Outlier assessment
+
+Visual inspection should always precede any removal.
+
+```r
+for (v in numeric_vars) {
+  print(
+    ggplot(
+      dat,
+      aes(
+        y = .data[[v]]
+      )
+    ) +
+      geom_boxplot() +
+      labs(
+        y = v
+      )
+  )
+}
+```
+
+---
+
+# Pairwise relationships
+
+For moderate sized datasets:
 
 ```r
 GGally::ggpairs(
@@ -257,11 +357,13 @@ GGally::ggpairs(
 
 Questions:
 
-* Are predictors highly correlated?
-* Are there nonlinear patterns?
-* Are there obvious clusters?
+* Are variables highly correlated?
+* Are nonlinear relationships present?
+* Are clusters visible?
 
-### Correlation matrix
+---
+
+# Correlation matrix
 
 ```r
 cor_matrix <-
@@ -270,7 +372,8 @@ cor_matrix <-
     where(is.numeric)
   ) %>%
   cor(
-    use = "pairwise.complete.obs"
+    use =
+      "pairwise.complete.obs"
   )
 
 round(
@@ -279,62 +382,59 @@ round(
 )
 ```
 
-High correlations among predictors may indicate multicollinearity.
+Extremely high correlations may indicate multicollinearity problems.
 
-## Response by treatment groups
+---
 
-Useful before fitting GLMMs.
+# Random effects structure
 
-### Fecundity by sex
+If random effects are planned, assess replication. Replace `vial` with your grouping variable.
+
+Example:
 
 ```r
-ggplot(
-  dat,
-  aes(
-    sex,
-    offspring
-  )
-) +
-  geom_boxplot()
+#| eval: false
+table(dat$vial)
+
+summary(
+  table(dat$vial)
+)
 ```
 
-### Fecundity by sleep treatment
+Questions:
+
+* Are grouping levels sufficiently replicated?
+* Are many levels represented by a single observation?
+* Is a random effect biologically justified?
+
+---
+
+# Distribution assessment
+
+For count responses (replace `offspring` with your response column):
 
 ```r
-ggplot(
-  dat,
-  aes(
-    sleep,
-    offspring
-  )
-) +
-  geom_boxplot()
+#| eval: false
+mean(dat$offspring)
+
+var(dat$offspring)
 ```
 
-### Fecundity by sex and sleep
+Interpretation:
+
+* Variance roughly equal to mean: Poisson may be reasonable.
+* Variance much greater than mean: negative binomial likely preferable.
+
+---
+
+# Preliminary visualisations
+
+Construct exploratory figures relevant to planned analyses. Adjust column names (`diet_c`, `offspring`, `sleep`, `sex`) to match your dataset.
+
+Example:
 
 ```r
-ggplot(
-  dat,
-  aes(
-    sleep,
-    offspring,
-    colour = sex
-  )
-) +
-  geom_jitter(
-    width = 0.15,
-    alpha = 0.4
-  )
-```
-
-## Preliminary interaction visualisation
-
-These plots are exploratory only.
-
-No statistical inference should be made.
-
-```r
+#| eval: false
 ggplot(
   dat,
   aes(
@@ -355,97 +455,84 @@ ggplot(
 
 Questions:
 
-* Does sleep alter the diet relationship?
-* Does this differ between sexes?
-* Are nonlinear patterns visible?
+* Are interactions visually plausible?
+* Are nonlinear patterns present?
+* Are strong treatment effects visible?
 
-## Random effects structure
+No formal inference should be made from these exploratory plots.
 
-If family, population or block are included later.
+---
 
-### Individuals per family
+# Analysis plan
 
-```r
-table(dat$family)
-summary(
-  table(dat$family)
-)
-```
-
-Questions:
-
-* Are there sufficient replicates within groups?
-* Are some groups severely underrepresented?
-
-## Distribution choice assessment
-
-Example for count responses.
+Review the planned analyses recorded in `data/metadata/project_info.yml`:
 
 ```r
-mean(dat$offspring)
-var(dat$offspring)
+project_info$analysis_plan
 ```
 
-Interpret:
+Verify that:
 
-If:
+* response variables are correct;
+* predictors are correct;
+* random effects are appropriate;
+* planned analyses remain sensible after EDA.
 
-Variance is much greater than Mean
+---
 
-consider:
-
-Negative binomial GLMM
-
-rather than:
-
-Poisson GLMM
-
-## EDA conclusions
+# EDA conclusions
 
 Summarise major findings here.
 
 Example:
 
-* Data were approximately balanced across treatments.
-* Diet quality was approximately normally distributed.
-* Fecundity exhibited strong right skew.
-* Variance substantially exceeded the mean.
-* A negative-binomial GLMM appears appropriate.
-* Preliminary plots suggested a potential sex × diet × sleep interaction.
-* Random-effect group sizes were adequate for mixed modelling.
+* Missingness was low (under 2%).
+* Treatment groups were balanced.
+* No extreme outliers required investigation.
+* Response distributions were right skewed.
+* Count responses exhibited overdispersion.
+* A negative binomial GLMM appears appropriate.
+* Preliminary plots suggested a potential interaction between diet and sleep treatment.
 
-## Analysis plan
+---
 
-Specify the planned model before fitting it.
+# Save EDA report summary
 
-Example:
-
-* Response: `offspring_number`
-* Fixed effects: `sex`, `sleep`, `diet_c`
-* Interaction structure: `sex * diet_c * sleep`
-* Random effects: `(1 | family)`
-* Distribution: negative binomial
-
-## Save EDA report metadata
+Saves a dataset-specific summary file so multiple EDA notebooks do not overwrite each other.
 
 ```r
 writeLines(
   c(
-    paste("Date:", Sys.Date()),
-    paste("Rows:", nrow(dat)),
-    paste("Columns:", ncol(dat))
+    paste(
+      "Date:",
+      Sys.Date()
+    ),
+    paste(
+      "Dataset:",
+      dataset_name
+    ),
+    paste(
+      "Rows:",
+      nrow(dat)
+    ),
+    paste(
+      "Columns:",
+      ncol(dat)
+    )
   ),
   here::here(
     "results",
-    "eda_summary.txt"
+    paste0("eda_summary_", dataset_name, ".txt")
   )
 )
 ```
 
-## Next step
+---
 
-Proceed to:
+# Next step
 
-`04_lmm_glmm.qmd`
+Proceed to the relevant modelling notebook, for example:
 
-Formal hypothesis testing begins only after EDA is complete.
+* `scripts/04_glmm_fecundity.qmd`
+* `scripts/04a_glmm_fecundity.qmd`
+* `scripts/04b_glmm_metabolism.qmd`
