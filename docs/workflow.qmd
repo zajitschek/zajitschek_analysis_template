@@ -33,7 +33,7 @@ The standard workflow runs in this sequence:
 5. Import data (`01_import.qmd`)
 6. Clean data (`02_cleaning.qmd`)
 7. Exploratory data analysis (`03_eda.qmd`)
-8. Statistical analysis (`04` to `07` analysis notebooks)
+8. Statistical analysis (`04` through `07` analysis notebooks)
 9. Manuscript preparation (`manuscript.qmd`)
 10. Publish results (GitHub and GitHub Pages)
 
@@ -75,7 +75,7 @@ This creates a standalone, independent project repository named `ProjectName`, c
 
 ### In your local RStudio
 
-1. Go to **File** -> **New Project...**
+1. Go to **File**, **New Project...**
 2. Select **Version control**
 3. Choose **Git**
 4. Enter the repository URL:
@@ -101,9 +101,6 @@ It records:
 
 * project metadata
 * dataset locations
-* response variables
-* key predictors
-* random effects
 * planned analyses
 
 ## Section 5. Complete the data dictionary
@@ -114,14 +111,32 @@ Open:
 
 Document every variable used in the project. This is more detailed than in `project_info.yml`.
 
+## Project specific notebooks
+
+The template notebooks located in:
+
+```text
+scripts/
+```
+
+should generally remain unchanged.
+
+Instead:
+
+1. Open the required template notebook.
+2. Choose **File** and **Save As...**
+3. Create a project specific copy.
+4. Perform all analysis in the copied notebook.
+
 ## Section 6. Add raw data
 
-Place all raw datasets (.csv) into:
+Place all raw datasets (`.csv`) into:
 
 `data/raw/`
 
-Raw files should never be edited manually after import. 
-Naming convention: [topic prefix]_raw.csv; e.g. fecundity_raw.csv
+Raw files should never be edited manually after import.
+
+Naming convention: `[topic prefix]_raw.csv`, for example `fecundity_raw.csv`.
 
 ## Section 7. Setup project environment
 
@@ -146,11 +161,16 @@ Open:
 
 `scripts/01_import.qmd`
 
-Import a dataset, specifying its name exactly as it appears in `project_info.yml`.
+This notebook is typically reused for multiple datasets.
 
+Run the notebook separately for each dataset registered in:
 
-Outputs
+`project_info.yml`
+
+Outputs:
+
 A verified imported copy of the dataset is written to:
+
 `data/processed/`
 
 The filename is determined by the dataset entry in:
@@ -159,17 +179,16 @@ The filename is determined by the dataset entry in:
 
 Example:
 
+```yaml
 survival:
-
   raw_file: survival_raw.csv
-
   imported_file: survival_imported.csv
-
   processed_file: survival_clean.csv
+```
 
 No cleaning should occur at this stage.
 
-The goal of 01_import.qmd is simply to verify that data have been imported correctly before proceeding to cleaning and analysis.
+The goal of `01_import.qmd` is simply to verify that data have been imported correctly before proceeding to cleaning and analysis.
 
 ## Section 9. Clean data
 
@@ -177,7 +196,19 @@ Open:
 
 `scripts/02_cleaning.qmd`
 
-Typical tasks:
+Create dataset specific versions using:
+
+**File** and **Save As...**
+
+Example:
+
+```text
+02a_cleaning_survival.qmd
+```
+
+Each notebook should produce a single cleaned dataset.
+
+**Typical tasks:**
 
 * variable type conversion
 * missing value handling
@@ -199,6 +230,20 @@ Open:
 
 `scripts/03_eda.qmd`
 
+The EDA notebook is intended as a reusable template.
+
+Create one EDA notebook per cleaned dataset using:
+
+**File** and **Save As...**
+
+Examples:
+
+```text
+03a_eda_survival.qmd
+03b_eda_fecundity.qmd
+03c_eda_metabolism.qmd
+```
+
 Objectives:
 
 * examine distributions
@@ -211,7 +256,19 @@ No formal hypothesis testing should occur in this notebook.
 
 ## Section 11. Statistical analysis
 
+The analysis notebooks in `scripts/` are templates.
+
 Select the notebook appropriate for the analysis.
+
+Create dataset specific copies before analysis.
+
+Examples:
+
+```text
+04a_glmm_fecundity.qmd
+04b_lmm_metabolism.qmd
+05_survival_analysis.qmd
+```
 
 ### GLM, LMM and GLMM
 
@@ -312,7 +369,7 @@ Recommended deployment:
 2. **Pages**
 3. **Deploy from branch**
 4. **main**
-5. **/docs**
+5. **`/docs`**
 
 Result:
 
