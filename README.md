@@ -29,12 +29,30 @@ This file contains:
 
 - project metadata
 - dataset registry
-- response variables
-- primary predictors
-- random effects
 - planned analyses
 
 The workflow guide explains how to populate and use this file.
+
+## Template workflow
+
+Files in `scripts/` (see **Repository structure** below) act as reusable templates.
+
+Before starting an analysis, open the relevant template in RStudio and save a dataset specific copy using **File** and **Save As...** rather than editing the template directly.
+
+Examples:
+
+```text
+03_eda.qmd
+  -> 03a_eda_survival.qmd
+  -> 03b_eda_fecundity.qmd
+  -> 03c_eda_metabolism.qmd
+
+04_lmm_glmm.qmd
+  -> 04a_glmm_fecundity.qmd
+  -> 04b_lmm_metabolism.qmd
+
+05_survival.qmd
+  -> 05_survival_analysis.qmd
 
 ## Repository structure
 
