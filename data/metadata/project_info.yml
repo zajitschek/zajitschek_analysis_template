@@ -33,19 +33,6 @@ datasets:
     processed_file: metabolism_clean.csv
     response: metabolic_rate
 
-response_variables:
-  - lifespan
-  - offspring_number
-  - metabolic_rate
-
-primary_predictors:
-  - sex
-  - diet
-  - sleep
-
-random_effects:
-  - vial
-
 analysis_plan:
 
   lifespan:
