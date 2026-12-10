@@ -1,11 +1,12 @@
 ---
 title: "03 Exploratory Data Analysis"
 author: "Zajitschek Lab Analysis Template"
+
 format:
   html:
     toc: true
-    code:
-      fold: true
+    code-fold: true
+
 execute:
   warning: false
   message: false
@@ -13,26 +14,39 @@ execute:
 
 # Purpose
 
-This notebook explores a cleaned dataset prior to formal statistical analysis.
+This notebook performs exploratory data analysis on a single cleaned dataset.
 
-If your project has multiple datasets (for example `fecundity` and `metabolism`) and you want every EDA published as its own HTML page on GitHub Pages, duplicate this template as `03a_eda_fecundity.qmd` and `03b_eda_metabolism.qmd`.
+In most projects, each major dataset should have its own EDA notebook. Always copy and rename this template before editing so `03_eda.qmd` stays clean and reusable for other datasets in the project.
+
+How to start a dataset specific EDA notebook using **Save As** in RStudio:
+
+1. Open `03_eda.qmd` and choose **File** and **Save As...** to save a copy under the new filename (for example `03a_eda_survival.qmd`).
+2. Open `03a_eda_survival.qmd` and change `data_file` below to the cleaned dataset for that analysis (for example `"survival_clean.csv"`).
+3. Add any dataset specific variable checks and notes in the notebook.
+4. Click **Render** in RStudio to run the code from top to bottom, verify there are no errors, and build the HTML report for viewing and later GitHub Pages publishing.
+5. Keep `03_eda.qmd` untouched so you can repeat **Save As** for each additional dataset (such as `03b_eda_fecundity.qmd` and `03c_eda_metabolism.qmd`).
+
+Each notebook should:
+
+* load a specific cleaned dataset;
+* document exploratory analyses;
+* become a standalone HTML report when rendered;
+* serve as the documented bridge between data cleaning and formal statistical modelling.
 
 Objectives:
 
 * understand variable distributions;
 * assess sample sizes and balance;
 * identify outliers and anomalies;
-* evaluate missingness;
+* evaluate missing data;
 * visualise relationships among variables;
 * inform model selection.
-
-No formal hypothesis testing should be conducted in this notebook.
 
 ---
 
 # Load project setup
 
-```r
+```{r}
 source(
   here::here(
     "scripts",
@@ -45,7 +59,7 @@ source(
 
 # Load project configuration
 
-```r
+```{r}
 project_info <-
   yaml::read_yaml(
     here::here(
@@ -58,94 +72,37 @@ project_info <-
 
 ---
 
-# Select dataset
+# Load cleaned dataset
 
-This notebook can be applied to any processed dataset registered in `data/metadata/project_info.yml`.
+Replace the filename in the codechunk below (set to 'survival_clean.csv' as an example) with the cleaned dataset for this notebook.
 
-Here, `"survival"` is only an example placeholder. Replace `"survival"` with the exact dataset key defined under `datasets:` in `project_info.yml` (for example `"fecundity"`, `"metabolism"`, or `"mynewdataset"`).
+```{r}
+data_file <- "survival_clean.csv"
 
-Check available dataset keys:
-
-```r
-names(project_info$datasets)
-```
-
-Examples:
-
-```r
-dataset_name <- "fecundity"
-```
-
-```r
-dataset_name <- "metabolism"
-```
-
-```r
-dataset_name <- "mynewdataset"
-```
-
-Set `dataset_name` and load its processed file into `dat`:
-
-```r
-dataset_name <- "survival"
-
-if (!dataset_name %in% names(project_info$datasets)) {
-  stop(
-    paste0(
-      "Dataset '",
-      dataset_name,
-      "' is not registered in project_info$datasets. Available names: ",
-      paste(names(project_info$datasets), collapse = ", ")
-    )
-  )
-}
-
-processed_file <-
-  project_info$datasets[[dataset_name]]$processed_file
+dataset_label <- sub(
+  "_clean$",
+  "",
+  tools::file_path_sans_ext(data_file)
+)
 
 dat <-
   readr::read_csv(
     here::here(
       "data",
       "processed",
-      processed_file
+      data_file
     )
   )
-```
-
-## Optional: load all cleaned datasets into a named list
-
-For interactive work across multiple small datasets, you can enable (`eval: true`) or run this chunk manually to load every existing cleaned dataset into one scoped list (`clean_data$survival`, `clean_data$fecundity`, `clean_data$metabolism`) without creating colliding object names. Keep `eval: false` when rendering single-dataset HTML reports for GitHub Pages.
-
-```r
-#| eval: false
-clean_files <- purrr::map_chr(
-  project_info$datasets,
-  ~ here::here("data", "processed", .x$processed_file)
-)
-
-clean_data <- purrr::imap(
-  clean_files,
-  ~ if (file.exists(.x)) readr::read_csv(.x) else NULL
-)
-
-names(purrr::compact(clean_data))
 ```
 
 ---
 
 # Dataset summary
 
-```r
+```{r}
 cat(
   "Dataset:",
-  dataset_name,
-  "\n"
-)
-
-cat(
-  "File:",
-  processed_file,
+  dataset_label,
   "\n"
 )
 
@@ -166,7 +123,7 @@ cat(
 
 # Project information
 
-```r
+```{r}
 project_info
 ```
 
@@ -174,23 +131,23 @@ project_info
 
 # Variable names
 
-```r
+```{r}
 names(dat)
 ```
 
 ---
 
-# Structure
+# Data structure
 
-```r
+```{r}
 glimpse(dat)
 ```
 
 ---
 
-# General summary
+# General data summary
 
-```r
+```{r}
 skimr::skim(dat)
 ```
 
@@ -200,7 +157,7 @@ skimr::skim(dat)
 
 ## Missingness summary
 
-```r
+```{r}
 naniar::miss_var_summary(dat)
 ```
 
@@ -208,7 +165,7 @@ naniar::miss_var_summary(dat)
 
 ## Missingness visualisation
 
-```r
+```{r}
 naniar::vis_miss(dat)
 ```
 
@@ -222,12 +179,15 @@ Questions:
 
 # Sample sizes and balance
 
-Examine important grouping variables. Adjust column names (`sex`, `treatment`) as required for the chosen dataset.
+Examine important grouping variables.
+
+Adjust column names as required for the chosen dataset.
 
 Examples:
 
-```r
+```{r}
 #| eval: false
+
 table(dat$sex)
 
 table(dat$treatment)
@@ -252,7 +212,7 @@ Review all continuous variables carefully.
 
 Identify numeric variables:
 
-```r
+```{r}
 numeric_vars <-
   names(
     dat %>%
@@ -268,23 +228,29 @@ numeric_vars
 
 ## Histograms
 
-```r
+```{r}
 for (v in numeric_vars) {
+
   print(
+
     ggplot(
       dat,
       aes(
         .data[[v]]
       )
     ) +
+
       geom_histogram(
         bins = 30
       ) +
+
       labs(
         x = v,
         y = "Count"
       )
+
   )
+
 }
 ```
 
@@ -292,9 +258,11 @@ for (v in numeric_vars) {
 
 ## Q-Q plots
 
-```r
+```{r}
 for (v in numeric_vars) {
+
   print(
+
     ggplot(
       dat,
       aes(
@@ -302,12 +270,16 @@ for (v in numeric_vars) {
           .data[[v]]
       )
     ) +
+
       stat_qq() +
       stat_qq_line() +
+
       labs(
         title = v
       )
+
   )
+
 }
 ```
 
@@ -323,20 +295,26 @@ Questions:
 
 Visual inspection should always precede any removal.
 
-```r
+```{r}
 for (v in numeric_vars) {
+
   print(
+
     ggplot(
       dat,
       aes(
         y = .data[[v]]
       )
     ) +
+
       geom_boxplot() +
+
       labs(
         y = v
       )
+
   )
+
 }
 ```
 
@@ -346,12 +324,15 @@ for (v in numeric_vars) {
 
 For moderate sized datasets:
 
-```r
+```{r}
 GGally::ggpairs(
+
   dat %>%
+
     select(
       where(is.numeric)
     )
+
 )
 ```
 
@@ -365,12 +346,15 @@ Questions:
 
 # Correlation matrix
 
-```r
+```{r}
 cor_matrix <-
+
   dat %>%
+
   select(
     where(is.numeric)
   ) %>%
+
   cor(
     use =
       "pairwise.complete.obs"
@@ -388,12 +372,15 @@ Extremely high correlations may indicate multicollinearity problems.
 
 # Random effects structure
 
-If random effects are planned, assess replication. Replace `vial` with your grouping variable.
+If random effects are planned, assess replication.
+
+Replace `vial` with your grouping variable.
 
 Example:
 
-```r
+```{r}
 #| eval: false
+
 table(dat$vial)
 
 summary(
@@ -411,10 +398,11 @@ Questions:
 
 # Distribution assessment
 
-For count responses (replace `offspring` with your response column):
+For count responses, replace `offspring` with your response variable.
 
-```r
+```{r}
 #| eval: false
+
 mean(dat$offspring)
 
 var(dat$offspring)
@@ -422,19 +410,22 @@ var(dat$offspring)
 
 Interpretation:
 
-* Variance roughly equal to mean: Poisson may be reasonable.
-* Variance much greater than mean: negative binomial likely preferable.
+* Variance approximately equal to mean: Poisson may be reasonable.
+* Variance substantially greater than mean: negative binomial models will often be preferable.
 
 ---
 
 # Preliminary visualisations
 
-Construct exploratory figures relevant to planned analyses. Adjust column names (`diet_c`, `offspring`, `sleep`, `sex`) to match your dataset.
+Construct exploratory figures relevant to the planned analyses.
+
+Adjust variable names to match the current dataset.
 
 Example:
 
-```r
+```{r}
 #| eval: false
+
 ggplot(
   dat,
   aes(
@@ -443,14 +434,19 @@ ggplot(
     colour = sleep
   )
 ) +
+
   geom_point(
     alpha = 0.3
   ) +
+
   geom_smooth(
     method = "loess",
     se = TRUE
   ) +
-  facet_wrap(~sex)
+
+  facet_wrap(
+    ~ sex
+  )
 ```
 
 Questions:
@@ -463,11 +459,15 @@ No formal inference should be made from these exploratory plots.
 
 ---
 
-# Analysis plan
+# Planned analysis
 
-Review the planned analyses recorded in `data/metadata/project_info.yml`:
+Review the relevant analysis entry in:
 
-```r
+```text
+data/metadata/project_info.yml
+```
+
+```{r}
 project_info$analysis_plan
 ```
 
@@ -486,7 +486,7 @@ Summarise major findings here.
 
 Example:
 
-* Missingness was low (under 2%).
+* Missingness was low (less than 2%).
 * Treatment groups were balanced.
 * No extreme outliers required investigation.
 * Response distributions were right skewed.
@@ -498,31 +498,37 @@ Example:
 
 # Save EDA report summary
 
-Saves a dataset-specific summary file so multiple EDA notebooks do not overwrite each other.
-
-```r
+```{r}
 writeLines(
   c(
     paste(
       "Date:",
       Sys.Date()
     ),
+
     paste(
       "Dataset:",
-      dataset_name
+      dataset_label
     ),
+
     paste(
       "Rows:",
       nrow(dat)
     ),
+
     paste(
       "Columns:",
       ncol(dat)
     )
   ),
+
   here::here(
     "results",
-    paste0("eda_summary_", dataset_name, ".txt")
+    paste0(
+      "eda_summary_",
+      dataset_label,
+      ".txt"
+    )
   )
 )
 ```
@@ -531,8 +537,22 @@ writeLines(
 
 # Next step
 
-Proceed to the relevant modelling notebook, for example:
+Create and populate a matching modelling notebook by using **File** and **Save As...** on the relevant modelling template first.
 
-* `scripts/04_glmm_fecundity.qmd`
-* `scripts/04a_glmm_fecundity.qmd`
-* `scripts/04b_glmm_metabolism.qmd`
+Examples:
+
+```text
+03a_eda_survival.qmd
+        ↓
+05_survival_analysis.qmd
+
+03b_eda_fecundity.qmd
+        ↓
+04a_glmm_fecundity.qmd
+
+03c_eda_metabolism.qmd
+        ↓
+04b_lmm_metabolism.qmd
+```
+
+Formal hypothesis testing should only begin after exploratory data analysis has been completed and documented.
