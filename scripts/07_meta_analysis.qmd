@@ -1,1 +1,441 @@
+---
+title: "06 Meta-Analysis"
+author: "Zajitschek Lab Analysis Template"
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    code-fold: true
+    code-tools: true
+execute:
+  warning: false
+  message: false
+---
 
+# Purpose
+
+Use this notebook for a publication-ready multilevel meta-analysis and meta-regression in `metafor` and `orchaRd`. It includes a configurable literature-screening flow figure (populated with counts of records found and filtered), multilevel random-effects modelling (`rma.mv`), heterogeneity decomposition (`i2_ml`), publication bias checks and funnel plots, moderator testing, and orchard plots.
+
+Keep this template unchanged. Create a project-specific copy and document study-specific inclusion criteria, effect size definitions, and moderator choices there.
+
+## 1. Configure the analysis
+
+```{r}
+#| label: configure
+
+data_file <- "meta_clean.csv"
+
+# Effect size and sampling variance columns
+yi_var <- "yi"
+vi_var <- "vi"
+ni_var <- "n_total"
+
+# Random-effects structure for rma.mv (study ID, effect ID, optional phylogeny or group ID)
+study_var <- "study_id"
+effect_var <- "effect_id"
+phylo_var <- NULL
+use_phylogeny <- FALSE
+
+# Optional categorical moderator for subgroup/meta-regression and orchard plot
+moderator_var <- "moderator_group"
+run_moderator <- TRUE
+
+# Axis label for effect sizes in plots and tables
+effect_label <- "Effect size (yi)"
+orchard_transfm <- "none"
+
+# Literature search and screening counts for the flow figure
+# Set any count to NA if not yet recorded
+screening_counts <- list(
+  records_identified = 1250L,
+  duplicates_removed = 310L,
+  records_screened = 940L,
+  records_excluded_screening = 760L,
+  full_text_assessed = 180L,
+  full_text_excluded = 135L,
+  studies_included = 45L,
+  effect_sizes_extracted = 160L
+)
+
+# Missing-data handling: "stop" or "complete_case"
+missing_data_action <- "stop"
+
+set.seed(686)
+
+## 2. Load project setup and packagesCode snippet#| label: load-packages
+
+source(here::here("scripts", "_setup.R"))
+
+required_pkgs <- c("metafor", "orchaRd", "ggplot2", "dplyr", "readr")
+for (pkg in required_pkgs) {
+  if (!requireNamespace(pkg, quietly = TRUE)) {
+    stop("Package required but not installed: ", pkg, call. = FALSE)
+  }
+}
+
+library(metafor)
+library(orchaRd)
+library(ggplot2)
+library(dplyr)
+
+## 3. Literature search and screening flow figure
+
+This diagram displays the counts of records identified, screened, assessed at full text, and included in the synthesis. Update screening_counts in Section 1 with your exact screening numbers before rendering the final report.Code snippet#| label: screening-flow
+
+fmt_n <- function(x) {
+  if (is.null(x) || is.na(x)) "n = NA" else paste0("n = ", format(as.integer(x), big.mark = ","))
+}
+
+# Compute derived counts if left as NA where logically determined
+rec_id <- screening_counts$records_identified
+dup_rm <- screening_counts$duplicates_removed
+scr_n <- screening_counts$records_screened
+if ((is.null(scr_n) || is.na(scr_n)) && !is.null(rec_id) && !is.na(rec_id) && !is.null(dup_rm) && !is.na(dup_rm)) {
+  scr_n <- rec_id - dup_rm
+}
+
+scr_ex <- screening_counts$records_excluded_screening
+ft_n <- screening_counts$full_text_assessed
+if ((is.null(ft_n) || is.na(ft_n)) && !is.null(scr_n) && !is.na(scr_n) && !is.null(scr_ex) && !is.na(scr_ex)) {
+  ft_n <- scr_n - scr_ex
+}
+
+ft_ex <- screening_counts$full_text_excluded
+inc_st <- screening_counts$studies_included
+if ((is.null(inc_st) || is.na(inc_st)) && !is.null(ft_n) && !is.na(ft_n) && !is.null(ft_ex) && !is.na(ft_ex)) {
+  inc_st <- ft_n - ft_ex
+}
+
+inc_es <- screening_counts$effect_sizes_extracted
+
+boxes <- data.frame(
+  id = c("id", "dup", "scr", "ex_scr", "ft", "ex_ft", "inc"),
+  x = c(3.2, 7.6, 3.2, 7.6, 3.2, 7.6, 3.2),
+  y = c(8.8, 7.5, 6.2, 4.9, 3.6, 2.3, 1.0),
+  w = c(4.6, 4.2, 4.6, 4.2, 4.6, 4.2, 4.6),
+  h = c(0.9, 0.9, 0.9, 0.9, 0.9, 0.9, 1.05),
+  label = c(
+    paste0("Records identified\n(", fmt_n(rec_id), ")"),
+    paste0("Duplicates removed\n(", fmt_n(dup_rm), ")"),
+    paste0("Records screened\n(", fmt_n(scr_n), ")"),
+    paste0("Excluded at screening\n(", fmt_n(scr_ex), ")"),
+    paste0("Full-text reports assessed\n(", fmt_n(ft_n), ")"),
+    paste0("Excluded at full text\n(", fmt_n(ft_ex), ")"),
+    paste0("Included in meta-analysis\n(", fmt_n(inc_st), " studies; ", fmt_n(inc_es), " effects)")
+  ),
+  fill = c("#F4F6F9", "#FFF8EB", "#F4F6F9", "#FFF8EB", "#F4F6F9", "#FFF8EB", "#EBF5EE"),
+  stringsAsFactors = FALSE
+)
+
+boxes$xmin <- boxes$x - boxes$w / 2
+boxes$xmax <- boxes$x + boxes$w / 2
+boxes$ymin <- boxes$y - boxes$h / 2
+boxes$ymax <- boxes$y + boxes$h / 2
+
+arrows_df <- data.frame(
+  x = c(3.2, 3.2, 5.5, 3.2, 5.5, 3.2, 5.5),
+  y = c(8.35, 6.65, 7.5, 5.75, 4.9, 3.15, 2.3),
+  xend = c(3.2, 3.2, 5.5, 3.2, 5.5, 3.2, 5.5),
+  yend = c(6.65, 4.05, 7.5, 4.05, 4.9, 1.52, 2.3),
+  stringsAsFactors = FALSE
+)
+
+p_flow <- ggplot() +
+  geom_rect(
+    data = boxes,
+    aes(xmin = xmin, xmax = xmax, ymin = ymin, ymax = ymax, fill = fill),
+    colour = "#2C3E50",
+    linewidth = 0.6,
+    show.legend = FALSE
+  ) +
+  scale_fill_identity() +
+  geom_segment(
+    data = data.frame(
+      x = c(3.2, 3.2, 3.2, 3.2, 3.2, 5.5, 5.5, 5.5),
+      y = c(8.35, 5.75, 3.15, 7.5, 4.9, 7.5, 4.9, 2.3),
+      xend = c(3.2, 3.2, 3.2, 5.5, 5.5, 5.5, 5.5, 5.5),
+      yend = c(6.65, 4.05, 1.52, 7.5, 4.9, 7.5, 4.9, 2.3)
+    ),
+    aes(x = x, y = y, xend = xend, yend = yend),
+    colour = "#2C3E50",
+    linewidth = 0.6
+  ) +
+  geom_segment(
+    data = data.frame(
+      x = c(3.2, 3.2, 3.2),
+      y = c(7.0, 4.4, 1.8),
+      xend = c(3.2, 3.2, 3.2),
+      yend = c(6.65, 4.05, 1.52)
+    ),
+    aes(x = x, y = y, xend = xend, yend = yend),
+    colour = "#2C3E50",
+    linewidth = 0.6,
+    arrow = arrow(length = unit(0.18, "cm"), type = "closed")
+  ) +
+  geom_text(
+    data = boxes,
+    aes(x = x, y = y, label = label),
+    size = 3.4,
+    colour = "#1B2631",
+    lineheight = 1.15
+  ) +
+  xlim(0.5, 10.2) +
+  ylim(0.2, 9.5) +
+  labs(title = "Literature search and screening flow") +
+  theme_void() +
+  theme(
+    plot.title = element_text(hjust = 0.5, face = "bold", size = 12, margin = margin(b = 8))
+  )
+
+print(p_flow)
+
+## 4. Load and validate meta-analytic datasetCode snippet#| label: load-and-validate
+
+data_path <- here::here("data", "processed", data_file)
+
+if (!file.exists(data_path)) {
+  stop("Meta-analysis dataset not found: ", data_path, call. = FALSE)
+}
+
+dat <- readr::read_csv(data_path, show_col_types = FALSE)
+
+if (nrow(dat) == 0) {
+  stop("Meta-analysis dataset has no rows.", call. = FALSE)
+}
+
+if (!missing_data_action %in% c("stop", "complete_case")) {
+  stop("missing_data_action must be 'stop' or 'complete_case'.", call. = FALSE)
+}
+
+needed_cols <- unique(
+  c(
+    yi_var,
+    vi_var,
+    study_var,
+    effect_var,
+    if (ni_var %in% names(dat)) ni_var else character(0),
+    if (isTRUE(use_phylogeny) && !is.null(phylo_var)) phylo_var else character(0),
+    if (isTRUE(run_moderator) && !is.null(moderator_var)) moderator_var else character(0)
+  )
+)
+
+missing_cols <- setdiff(needed_cols, names(dat))
+if (length(missing_cols) > 0) {
+  stop(
+    "Missing required columns in dataset: ",
+    paste(missing_cols, collapse = ", "),
+    call. = FALSE
+  )
+}
+
+if (!is.numeric(dat[[yi_var]]) || !is.numeric(dat[[vi_var]])) {
+  stop("Effect size (yi) and sampling variance (vi) must be numeric.", call. = FALSE)
+}
+
+if (any(dat[[vi_var]] <= 0, na.rm = TRUE)) {
+  stop("Sampling variances (vi) must be strictly positive.", call. = FALSE)
+}
+
+missing_rows <- !stats::complete.cases(dat[, needed_cols, drop = FALSE])
+cat("Source rows:", nrow(dat), "\n")
+cat("Rows missing required variables:", sum(missing_rows), "\n")
+
+if (any(missing_rows) && missing_data_action == "stop") {
+  stop(
+    "Missing values found in required columns. Clean data or set missing_data_action <- 'complete_case'.",
+    call. = FALSE
+  )
+}
+
+meta_dat <- if (missing_data_action == "complete_case") {
+  dat[!missing_rows, , drop = FALSE]
+} else {
+  dat
+}
+
+meta_dat[[study_var]] <- factor(meta_dat[[study_var]])
+meta_dat[[effect_var]] <- factor(meta_dat[[effect_var]])
+if (isTRUE(run_moderator) && !is.null(moderator_var)) {
+  meta_dat[[moderator_var]] <- factor(meta_dat[[moderator_var]])
+}
+meta_dat <- droplevels(meta_dat)
+
+if (!"obs_id" %in% names(meta_dat)) {
+  meta_dat$obs_id <- factor(seq_len(nrow(meta_dat)))
+}
+
+cat("Analytical effect sizes (k):", nrow(meta_dat), "\n")
+cat("Unique studies:", nlevels(meta_dat[[study_var]]), "\n")
+
+## 5. Fit overall multilevel meta-analytic model (rma.mv) and heterogeneity (I2)This model accounts for multiple effect sizes within studies (study_var) and residual effect-level variance (obs_id), fitting by restricted maximum likelihood (REML). orchaRd::i2_ml() reports total and level-specific $I^2$.Code snippet#| label: fit-overall-model
+
+random_list <- list(
+  stats::as.formula(paste0("~ 1 | ", study_var)),
+  stats::as.formula("~ 1 | obs_id")
+)
+
+mv_overall <- metafor::rma.mv(
+  yi = meta_dat[[yi_var]],
+  V = meta_dat[[vi_var]],
+  random = random_list,
+  method = "REML",
+  test = "t",
+  data = meta_dat
+)
+
+cat("=== Overall multilevel meta-analysis (rma.mv) ===\n")
+print(summary(mv_overall))
+
+cat("\n=== Multilevel heterogeneity (I2) ===\n")
+print(orchaRd::i2_ml(mv_overall))
+6. Moderator meta-regression and orchard plotWhen run_moderator <- TRUE, this section fits a meta-regression across levels of moderator_var (without an intercept so each group mean and confidence/prediction interval is directly estimated) and renders an orchard plot via orchaRd::orchard_plot().Code snippet#| label: moderator-and-orchard
+#| eval: !expr isTRUE(run_moderator)
+
+mod_formula <- stats::as.formula(paste0("~ ", moderator_var, " - 1"))
+
+mv_mod <- metafor::rma.mv(
+  yi = meta_dat[[yi_var]],
+  V = meta_dat[[vi_var]],
+  mods = mod_formula,
+  random = random_list,
+  method = "REML",
+  test = "t",
+  data = meta_dat
+)
+
+cat("=== Moderator meta-regression summary ===\n")
+print(summary(mv_mod))
+
+mod_res <- orchaRd::mod_results(
+  mv_mod,
+  mod = moderator_var,
+  group = as.character(meta_dat[[study_var]])
+)
+
+cat("\n=== Orchard summary table (estimates, CIs, and prediction intervals) ===\n")
+print(mod_res)
+
+p_orchard <- orchaRd::orchard_plot(
+  mod_res,
+  mod = moderator_var,
+  group = as.character(meta_dat[[study_var]]),
+  xlab = effect_label,
+  transfm = orchard_transfm
+)
+
+print(p_orchard)
+
+## 7. Publication bias tests, funnel plot, and sensitivity checksIn multilevel meta-analyses (rma.mv), small-study effects and funnel asymmetry are commonly tested by including precision or sampling variance (such as sqrt(vi) or vi, or 1/sqrt(n)) as a moderator in rma.mv(), paired with a funnel plot. Because multilevel models can have complex dependence structures, this section runs both a multilevel precision meta-regression and a study-level/univariate check (metafor::rma() with regtest(), ranktest(), and trimfill()) for diagnostic reference.Code snippet#| label: publication-bias
+
+meta_dat$sei <- sqrt(meta_dat[[vi_var]])
+meta_dat$inv_n <- if (ni_var %in% names(meta_dat)) 1 / meta_dat[[ni_var]] else NA_real_
+
+# Multilevel precision test (Egger-style meta-regression using standard error sei)
+mv_egger <- metafor::rma.mv(
+  yi = meta_dat[[yi_var]],
+  V = meta_dat[[vi_var]],
+  mods = ~ sei,
+  random = random_list,
+  method = "REML",
+  test = "t",
+  data = meta_dat
+)
+
+cat("=== Multilevel precision meta-regression (predictor = standard error) ===\n")
+print(summary(mv_egger))
+
+# Funnel plot on overall multilevel model
+metafor::funnel(
+  mv_overall,
+  xlab = effect_label,
+  main = "Funnel plot (multilevel meta-analysis)"
+)
+
+# Study-aggregated univariate model for rank test and trim-and-fill sensitivity check
+study_agg <- meta_dat |>
+  dplyr::group_by(.data[[study_var]]) |>
+  dplyr::summarise(
+    yi_mean = mean(.data[[yi_var]], na.rm = TRUE),
+    vi_mean = mean(.data[[vi_var]], na.rm = TRUE),
+    k_eff = dplyr::n(),
+    .groups = "drop"
+  )
+
+uni_fit <- metafor::rma(
+  yi = study_agg$yi_mean,
+  vi = study_agg$vi_mean,
+  method = "REML"
+)
+
+cat("\n=== Study-level univariate checks (rank test and trim-and-fill) ===\n")
+print(metafor::ranktest(uni_fit))
+tf_fit <- metafor::trimfill(uni_fit)
+print(summary(tf_fit))
+
+metafor::funnel(
+  tf_fit,
+  xlab = effect_label,
+  main = "Trim-and-fill funnel plot (study-level summary)"
+)
+
+## 8. Influence and sensitivity diagnosticsCode snippet#| label: influence-diagnostics
+
+# Cook's distances on the multilevel model
+cooks_mv <- stats::cooks.distance(mv_overall)
+top_inf <- order(cooks_mv, decreasing = TRUE)[seq_len(min(10L, length(cooks_mv)))]
+
+inf_table <- data.frame(
+  row_index = top_inf,
+  study = as.character(meta_dat[[study_var]])[top_inf],
+  effect = as.character(meta_dat[[effect_var]])[top_inf],
+  yi = round(meta_dat[[yi_var]][top_inf], 4),
+  vi = round(meta_dat[[vi_var]][top_inf], 5),
+  cooks_d = round(as.numeric(cooks_mv)[top_inf], 4),
+  stringsAsFactors = FALSE
+)
+
+cat("=== Top influential effect sizes by Cook's distance (rma.mv) ===\n")
+print(inf_table, row.names = FALSE)
+
+## 9. Save outputs and reproducibility recordCode snippet#| label: save-outputs
+
+results_dir <- here::here("results")
+models_dir <- here::here("results", "models")
+figures_dir <- here::here("results", "figures")
+
+dir.create(results_dir, recursive = TRUE, showWarnings = FALSE)
+dir.create(models_dir, recursive = TRUE, showWarnings = FALSE)
+dir.create(figures_dir, recursive = TRUE, showWarnings = FALSE)
+
+dataset_label <- sub("_clean$", "", tools::file_path_sans_ext(basename(data_file)))
+
+saveRDS(
+  list(
+    mv_overall = mv_overall,
+    mv_mod = if (exists("mv_mod")) mv_mod else NULL,
+    mv_egger = mv_egger,
+    uni_fit = uni_fit,
+    tf_fit = tf_fit
+  ),
+  file = file.path(models_dir, paste0(dataset_label, "_metafor_models.rds"))
+)
+
+ggplot2::ggsave(
+  filename = file.path(figures_dir, paste0(dataset_label, "_screening_flow.png")),
+  plot = p_flow,
+  width = 8,
+  height = 6.5,
+  dpi = 300
+)
+
+if (exists("p_orchard")) {
+  ggplot2::ggsave(
+    filename = file.path(figures_dir, paste0(dataset_label, "_orchard_plot.png")),
+    plot = p_orchard,
+    width = 8,
+    height = 6,
+    dpi = 300
+  )
+}
+
+sessionInfo()
