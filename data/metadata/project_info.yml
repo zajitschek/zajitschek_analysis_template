@@ -1,3 +1,5 @@
+# Input correct data and delete what's not needed
+
 project_name: [project name]
 
 principal_investigator: [PI's name]
@@ -35,7 +37,7 @@ datasets:
 
 analysis_plan:
 
-  lifespan:
+  survival:
     method: coxph
     interaction: sex*diet*sleep
 
