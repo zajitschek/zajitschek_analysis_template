@@ -28,14 +28,16 @@ The standard workflow runs in this sequence:
 
 1. Create project repository from template on GitHub
 2. Clone repository to local computer
-3. Complete project metadata (`project_info.yml`)
+3. Complete project metadata (`project_info.yml` and `data_dictionary.csv`)
 4. Run project setup (`00_project_setup.qmd`)
-5. Import data (`01_import.qmd`)
-6. Clean data (`02_cleaning.qmd`)
-7. Exploratory data analysis (`03_eda.qmd`)
-8. Statistical analysis (`04` through `07` analysis notebooks)
-9. Manuscript preparation (`manuscript.qmd`)
-10. Publish results (GitHub and GitHub Pages)
+5. If necessary, revise project metadata (`project_info.yml` and `data_dictionary.csv`)
+6. Import data (`01_import.qmd`)
+7. Clean data (`02_cleaning.qmd`)
+8. Exploratory data analysis (`03_eda.qmd`)
+9. Statistical analysis (`04` through `07` analysis notebooks)
+10. Manuscript figure and table preparation 
+10. Manuscript text preparation (text for `analysis methods`, `analysis results`; `manuscript.qmd`)
+11. Publish results (GitHub and GitHub Pages)
 
 ## Section 1. First time setup
 
