@@ -1,558 +1,669 @@
 ---
 title: "03 Exploratory Data Analysis"
 author: "Zajitschek Lab Analysis Template"
-
 format:
   html:
     toc: true
+    toc-depth: 3
     code-fold: true
-
-execute:
-  warning: false
-  message: false
+    code-tools: true
 ---
 
 # Purpose
 
-This notebook performs exploratory data analysis on a single cleaned dataset.
+Use this notebook to explore **one cleaned dataset** before formal modelling. Keep this template unchanged; make a project-specific copy for each dataset, update its configuration, and document the findings there.
 
-In most projects, each major dataset should have its own EDA notebook. Always copy and rename this template before editing so `03_eda.qmd` stays clean and reusable for other datasets in the project.
+EDA helps identify data-quality concerns, understand distributions and sample sizes, and refine the analysis plan. It does not replace model diagnostics or provide formal hypothesis tests. Do not remove observations based only on exploratory plots.
 
-How to start a dataset specific EDA notebook using **Save As** in RStudio:
+The HTML report is for review in the analysis workspace. Publish only approved materials to the separate public repository.
 
-1. Open `03_eda.qmd` and choose **File** and **Save As...** to save a copy under the new filename (for example `03a_eda_survival.qmd`).
-2. Open `03a_eda_survival.qmd` and change `data_file` below to the cleaned dataset for that analysis (for example `"survival_clean.csv"`).
-3. Add any dataset specific variable checks and notes in the notebook.
-4. Click **Render** in RStudio to run the code from top to bottom, verify there are no errors, and build the HTML report for viewing and later GitHub Pages publishing.
-5. Keep `03_eda.qmd` untouched so you can repeat **Save As** for each additional dataset (such as `03b_eda_fecundity.qmd` and `03c_eda_metabolism.qmd`).
+## 1. Configure this dataset
 
-Each notebook should:
-
-* load a specific cleaned dataset;
-* document exploratory analyses;
-* become a standalone HTML report when rendered;
-* serve as the documented bridge between data cleaning and formal statistical modelling.
-
-Objectives:
-
-* understand variable distributions;
-* assess sample sizes and balance;
-* identify outliers and anomalies;
-* evaluate missing data;
-* visualise relationships among variables;
-* inform model selection.
-
----
-
-# Load project setup
+Update the filename and, where useful, the variable-role settings below. When `continuous_vars` or `categorical_vars` is `NULL`, the notebook infers them from the data dictionary and imported column types. Review the inferred variables before interpreting plots.
 
 ```{r}
-source(
-  here::here(
-    "scripts",
-    "_setup.R"
-  )
-)
+#| label: configure
+
+data_file <- "02_clean_data.csv"
+
+# Set to explicit vectors when inference from the dictionary is unsuitable.
+continuous_vars <- NULL
+categorical_vars <- NULL
+
+# Edit these to match this dataset. Use character(0) if not applicable.
+id_vars <- c("ID")
+group_vars <- character()
+
+# Optional response-specific checks.
+response_var <- NULL
+count_response_var <- NULL
+survival_time_var <- NULL
+survival_event_var <- NULL
 ```
 
----
-
-# Load project configuration
+For example, for a survival dataset you might set:
 
 ```{r}
-project_info <-
-  yaml::read_yaml(
-    here::here(
-      "data",
-      "metadata",
-      "project_info.yml"
-    )
-  )
+#| eval: false
+
+continuous_vars <- c("lifespan", "diet")
+categorical_vars <- c("sex", "sleep", "status")
+id_vars <- "ID"
+group_vars <- c("sex", "sleep")
+response_var <- "lifespan"
+survival_time_var <- "lifespan"
+survival_event_var <- "status"
 ```
 
----
+For a count-response dataset, set `count_response_var` to the count outcome. Add important design variables to `group_vars`.
 
-# Load cleaned dataset
-
-Replace the filename in the codechunk below (set to 'survival_clean.csv' as an example) with the cleaned dataset for this notebook.
+## 2. Load project setup, metadata, and data
 
 ```{r}
-data_file <- "survival_clean.csv"
+#| label: load-data
+
+source(here::here("scripts", "_setup.R"))
+
+data_path <- here::here("data", "processed", data_file)
+dictionary_path <- here::here("data", "metadata", "data_dictionary.csv")
+project_info_path <- here::here("data", "metadata", "project_info.yml")
+
+if (!file.exists(data_path)) {
+  stop("Cleaned dataset not found: ", data_path, call. = FALSE)
+}
+
+if (!file.exists(dictionary_path)) {
+  stop("Data dictionary not found: ", dictionary_path, call. = FALSE)
+}
+
+dat <- readr::read_csv(data_path, show_col_types = FALSE)
+dictionary <- readr::read_csv(dictionary_path, show_col_types = FALSE)
+
+project_info <- if (file.exists(project_info_path)) {
+  yaml::read_yaml(project_info_path)
+} else {
+  NULL
+}
+
+if (!"variable" %in% names(dictionary)) {
+  stop("The data dictionary must contain a 'variable' column.", call. = FALSE)
+}
+
+if (nrow(dat) == 0) {
+  stop("The dataset has no rows: ", data_file, call. = FALSE)
+}
+
+if (anyDuplicated(names(dat))) {
+  stop("The dataset contains duplicate column names.", call. = FALSE)
+}
 
 dataset_label <- sub(
   "_clean$",
   "",
-  tools::file_path_sans_ext(data_file)
-)
-
-dat <-
-  readr::read_csv(
-    here::here(
-      "data",
-      "processed",
-      data_file
-    )
-  )
-```
-
----
-
-# Dataset summary
-
-```{r}
-cat(
-  "Dataset:",
-  dataset_label,
-  "\n"
-)
-
-cat(
-  "Rows:",
-  nrow(dat),
-  "\n"
-)
-
-cat(
-  "Columns:",
-  ncol(dat),
-  "\n"
+  tools::file_path_sans_ext(basename(data_file))
 )
 ```
 
----
-
-# Project information
+## 3. Check dataset and dictionary
 
 ```{r}
-project_info
+#| label: dataset-overview
+
+cat("Dataset:", dataset_label, "\n")
+cat("Rows:", nrow(dat), "\n")
+cat("Columns:", ncol(dat), "\n")
+cat("Duplicate rows:", sum(duplicated(dat)), "\n")
+
+cat("\nColumn names:\n")
+print(names(dat))
+
+cat("\nData structure:\n")
+dplyr::glimpse(dat)
+
+cat("\nDictionary variables missing from the dataset:\n")
+print(setdiff(dictionary$variable, names(dat)))
+
+cat("\nDataset variables missing from the dictionary:\n")
+print(setdiff(names(dat), dictionary$variable))
 ```
 
----
-
-# Variable names
+Review missing or undocumented variables and update the data dictionary as needed.
 
 ```{r}
-names(dat)
-```
+#| label: general-summary
 
----
-
-# Data structure
-
-```{r}
-glimpse(dat)
-```
-
----
-
-# General data summary
-
-```{r}
 skimr::skim(dat)
 ```
 
----
+## 4. Set and review variable roles
 
-# Missing data
-
-## Missingness summary
+The dictionary’s `type` column is used to infer variable roles when the configuration above is `NULL`. A numeric column is not necessarily continuous: IDs, event indicators, and coded categories should be assigned appropriate roles explicitly.
 
 ```{r}
-naniar::miss_var_summary(dat)
+#| label: variable-roles
+
+dictionary_type <- if ("type" %in% names(dictionary)) {
+  tolower(trimws(dictionary$type))
+} else {
+  rep(NA_character_, nrow(dictionary))
+}
+
+dictionary_continuous <- dictionary$variable[
+  dictionary_type %in% c("numeric", "double", "continuous")
+]
+
+dictionary_categorical <- dictionary$variable[
+  dictionary_type %in% c("factor", "categorical", "character", "logical")
+]
+
+if (is.null(continuous_vars)) {
+  continuous_vars <- dictionary_continuous
+}
+
+if (is.null(categorical_vars)) {
+  imported_categorical <- names(dat)[
+    vapply(
+      dat,
+      function(x) is.factor(x) || is.character(x) || is.logical(x),
+      logical(1)
+    )
+  ]
+
+  categorical_vars <- union(dictionary_categorical, imported_categorical)
+}
+
+check_role_vars <- function(vars, role_name) {
+  missing_vars <- setdiff(vars, names(dat))
+
+  if (length(missing_vars) > 0) {
+    warning(
+      role_name, " variables not found in the dataset: ",
+      paste(missing_vars, collapse = ", "),
+      call. = FALSE
+    )
+  }
+
+  intersect(vars, names(dat))
+}
+
+continuous_vars <- check_role_vars(continuous_vars, "Continuous")
+categorical_vars <- check_role_vars(categorical_vars, "Categorical")
+id_vars <- check_role_vars(id_vars, "ID")
+group_vars <- check_role_vars(group_vars, "Grouping")
+
+non_numeric <- continuous_vars[
+  !vapply(dat[continuous_vars], is.numeric, logical(1))
+]
+
+if (length(non_numeric) > 0) {
+  warning(
+    "These continuous variables are not numeric and will be excluded: ",
+    paste(non_numeric, collapse = ", "),
+    call. = FALSE
+  )
+  continuous_vars <- setdiff(continuous_vars, non_numeric)
+}
+
+categorical_vars <- setdiff(categorical_vars, id_vars)
+
+cat("Continuous variables:\n")
+print(continuous_vars)
+
+cat("\nCategorical variables:\n")
+print(categorical_vars)
+
+cat("\nID variables:\n")
+print(id_vars)
+
+cat("\nGrouping variables:\n")
+print(group_vars)
 ```
 
----
+## 5. Missing data
 
-## Missingness visualisation
+Review the amount and pattern of missingness. Missingness summaries describe where values are absent; they do not establish why they are missing or whether the missingness introduces bias.
 
 ```{r}
+#| label: missingness
+
+missing_summary <- naniar::miss_var_summary(dat)
+print(missing_summary)
+
 naniar::vis_miss(dat)
 ```
 
-Questions:
-
-* Are missing values rare?
-* Are particular variables affected?
-* Could missingness bias analyses?
-
----
-
-# Sample sizes and balance
-
-Examine important grouping variables.
-
-Adjust column names as required for the chosen dataset.
-
-Examples:
+If grouping variables are configured, compare missingness across those groups:
 
 ```{r}
-#| eval: false
+#| label: missingness-by-group
 
-table(dat$sex)
-
-table(dat$treatment)
-
-table(
-  dat$sex,
-  dat$treatment
-)
-```
-
-Questions:
-
-* Are treatment groups balanced?
-* Are sample sizes adequate?
-* Are some categories very sparse?
-
----
-
-# Continuous variable distributions
-
-Review all continuous variables carefully.
-
-Identify numeric variables:
-
-```{r}
-numeric_vars <-
-  names(
-    dat %>%
-      select(
-        where(is.numeric)
-      )
-  )
-
-numeric_vars
-```
-
----
-
-## Histograms
-
-```{r}
-for (v in numeric_vars) {
-
-  print(
-
-    ggplot(
-      dat,
-      aes(
-        .data[[v]]
-      )
-    ) +
-
-      geom_histogram(
-        bins = 30
-      ) +
-
-      labs(
-        x = v,
-        y = "Count"
-      )
-
-  )
-
-}
-```
-
----
-
-## Q-Q plots
-
-```{r}
-for (v in numeric_vars) {
-
-  print(
-
-    ggplot(
-      dat,
-      aes(
-        sample =
-          .data[[v]]
-      )
-    ) +
-
-      stat_qq() +
-      stat_qq_line() +
-
-      labs(
-        title = v
-      )
-
-  )
-
-}
-```
-
-Questions:
-
-* Are variables strongly skewed?
-* Are transformations required?
-* Are extreme observations present?
-
----
-
-# Outlier assessment
-
-Visual inspection should always precede any removal.
-
-```{r}
-for (v in numeric_vars) {
-
-  print(
-
-    ggplot(
-      dat,
-      aes(
-        y = .data[[v]]
-      )
-    ) +
-
-      geom_boxplot() +
-
-      labs(
-        y = v
-      )
-
-  )
-
-}
-```
-
----
-
-# Pairwise relationships
-
-For moderate sized datasets:
-
-```{r}
-GGally::ggpairs(
-
-  dat %>%
-
-    select(
-      where(is.numeric)
+if (length(group_vars) > 0) {
+  missing_by_group <- dat |>
+    dplyr::group_by(dplyr::across(dplyr::all_of(group_vars))) |>
+    dplyr::summarise(
+      dplyr::across(
+        dplyr::all_of(names(dat)),
+        ~ mean(is.na(.x))
+      ),
+      .groups = "drop"
     )
 
-)
+  print(missing_by_group)
+} else {
+  cat("Set group_vars to review missingness across design groups.\n")
+}
 ```
 
-Questions:
+Record which variables and groups are affected, and how missing values will be handled in the analysis.
 
-* Are variables highly correlated?
-* Are nonlinear relationships present?
-* Are clusters visible?
+## 6. Sample sizes and categorical variables
 
----
-
-# Correlation matrix
+Review the counts for each category, including missing values. Sparse categories or imbalanced groups may affect the analysis plan.
 
 ```{r}
-cor_matrix <-
+#| label: categorical-counts
 
-  dat %>%
+if (length(categorical_vars) == 0) {
+  cat("No categorical variables configured or inferred.\n")
+} else {
+  for (v in categorical_vars) {
+    cat("\nCounts for", v, ":\n")
+    print(as.data.frame(table(dat[[v]], useNA = "ifany")))
+  }
+}
+```
 
-  select(
-    where(is.numeric)
-  ) %>%
+Summarize the number of observations in each configured design group:
 
-  cor(
-    use =
-      "pairwise.complete.obs"
+```{r}
+#| label: group-sample-sizes
+
+if (length(group_vars) > 0) {
+  group_sizes <- dat |>
+    dplyr::group_by(dplyr::across(dplyr::all_of(group_vars))) |>
+    dplyr::summarise(n = dplyr::n(), .groups = "drop")
+
+  print(group_sizes)
+} else {
+  cat("Set group_vars to summarize sample sizes by design group.\n")
+}
+```
+
+For repeated or clustered data, also consider whether the grouping structure is nested, crossed, or repeated over time. Replication counts alone do not determine whether a random effect is appropriate.
+
+## 7. Continuous-variable distributions
+
+Review the selected continuous variables. These marginal distributions are descriptive; they are not model-residual diagnostics.
+
+```{r}
+#| label: continuous-summary
+
+if (length(continuous_vars) == 0) {
+  cat("No continuous variables configured or inferred.\n")
+} else {
+  print(skimr::skim(dat[continuous_vars]))
+}
+```
+
+```{r}
+#| label: histograms
+
+if (length(continuous_vars) > 0) {
+  for (v in continuous_vars) {
+    print(
+      ggplot2::ggplot(dat, ggplot2::aes(x = .data[[v]])) +
+        ggplot2::geom_histogram(bins = 30, na.rm = TRUE) +
+        ggplot2::labs(
+          title = paste("Distribution of", v),
+          x = v,
+          y = "Count"
+        )
+    )
+  }
+}
+```
+
+```{r}
+#| label: qq-plots
+
+if (length(continuous_vars) > 0) {
+  for (v in continuous_vars) {
+    values <- dat[[v]]
+    values <- values[is.finite(values)]
+
+    if (length(values) >= 2) {
+      print(
+        ggplot2::ggplot(
+          data.frame(value = values),
+          ggplot2::aes(sample = value)
+        ) +
+          ggplot2::stat_qq() +
+          ggplot2::stat_qq_line() +
+          ggplot2::labs(title = paste("Q-Q plot:", v))
+      )
+    } else {
+      cat("Skipping Q-Q plot for", v, "- fewer than two finite values.\n")
+    }
+  }
+}
+```
+
+## 8. Outlier screening
+
+The following IQR rule flags values for visual investigation only. It does not identify erroneous observations and must not be used by itself to exclude data.
+
+```{r}
+#| label: outlier-screen
+
+outlier_summary <- purrr::map_dfr(continuous_vars, function(v) {
+  values <- dat[[v]]
+  values <- values[is.finite(values)]
+
+  if (length(values) < 4) {
+    return(tibble::tibble(
+      variable = v,
+      n_finite = length(values),
+      lower_fence = NA_real_,
+      upper_fence = NA_real_,
+      n_flagged = NA_integer_
+    ))
+  }
+
+  quartiles <- stats::quantile(
+    values,
+    probs = c(0.25, 0.75),
+    names = FALSE
+  )
+  spread <- diff(quartiles)
+  lower_fence <- quartiles[1] - 1.5 * spread
+  upper_fence <- quartiles[2] + 1.5 * spread
+
+  tibble::tibble(
+    variable = v,
+    n_finite = length(values),
+    lower_fence = lower_fence,
+    upper_fence = upper_fence,
+    n_flagged = sum(values < lower_fence | values > upper_fence)
+  )
+})
+
+print(outlier_summary)
+```
+
+Use plots and knowledge of the measurement process to investigate flagged observations. Document any exclusions and their justification in the cleaning or analysis notebook.
+
+## 9. Relationships among continuous variables
+
+Pairwise plots can become expensive and difficult to interpret with many variables. This section uses at most six configured continuous variables; change `pairwise_vars` deliberately if needed.
+
+```{r}
+#| label: pairwise-plots
+
+pairwise_vars <- head(continuous_vars, 6)
+
+if (length(continuous_vars) > 6) {
+  cat(
+    "Pairwise plots use the first six configured continuous variables. ",
+    "Review pairwise_vars if other variables are more relevant.\n"
+  )
+}
+
+if (length(pairwise_vars) >= 2) {
+  pairwise_data <- dat |>
+    dplyr::select(dplyr::all_of(pairwise_vars)) |>
+    tidyr::drop_na()
+
+  if (nrow(pairwise_data) >= 2) {
+    print(GGally::ggpairs(pairwise_data))
+  } else {
+    cat("Skipping pairwise plots: fewer than two complete observations.\n")
+  }
+} else {
+  cat("Select at least two continuous variables for pairwise plots.\n")
+}
+```
+
+For a correlation summary, constant variables and rows with missing values are excluded. Correlation is descriptive and does not establish causation or determine which predictors belong in a model.
+
+```{r}
+#| label: correlation
+
+if (length(continuous_vars) >= 2) {
+  correlation_data <- dat |>
+    dplyr::select(dplyr::all_of(continuous_vars)) |>
+    tidyr::drop_na()
+
+  non_constant <- vapply(
+    correlation_data,
+    function(x) length(x) >= 2 && stats::sd(x) > 0,
+    logical(1)
   )
 
-round(
-  cor_matrix,
-  2
-)
+  correlation_data <- correlation_data[, non_constant, drop = FALSE]
+
+  if (ncol(correlation_data) >= 2 && nrow(correlation_data) >= 2) {
+    print(round(stats::cor(correlation_data), 2))
+  } else {
+    cat("Skipping correlation: fewer than two usable variables or rows.\n")
+  }
+} else {
+  cat("Select at least two continuous variables for correlation.\n")
+}
 ```
 
-Extremely high correlations may indicate multicollinearity problems.
+## 10. Response-specific checks
 
----
+### Count response
 
-# Random effects structure
+Set `count_response_var` in the configuration section when the response is a count. These summaries help describe the data; they do not by themselves determine the error distribution or model.
 
-If random effects are planned, assess replication.
+```{r}
+#| label: count-response
 
-Replace `vial` with your grouping variable.
+if (!is.null(count_response_var)) {
+  if (!count_response_var %in% names(dat)) {
+    warning("Count response not found: ", count_response_var, call. = FALSE)
+  } else {
+    count_values <- dat[[count_response_var]]
 
-Example:
+    cat("Count response:", count_response_var, "\n")
+    cat("Missing:", sum(is.na(count_values)), "\n")
+    cat("Negative values:", sum(count_values < 0, na.rm = TRUE), "\n")
+    cat("Non-integer values:", sum(
+      abs(count_values - round(count_values)) > sqrt(.Machine$double.eps),
+      na.rm = TRUE
+    ), "\n")
+    cat("Zero values:", sum(count_values == 0, na.rm = TRUE), "\n")
+    cat("Mean:", mean(count_values, na.rm = TRUE), "\n")
+    cat("Variance:", stats::var(count_values, na.rm = TRUE), "\n")
+
+    if (length(group_vars) > 0) {
+      print(
+        dat |>
+          dplyr::group_by(dplyr::across(dplyr::all_of(group_vars))) |>
+          dplyr::summarise(
+            n = dplyr::n(),
+            mean_response = mean(.data[[count_response_var]], na.rm = TRUE),
+            variance_response = stats::var(
+              .data[[count_response_var]],
+              na.rm = TRUE
+            ),
+            zero_count = sum(.data[[count_response_var]] == 0, na.rm = TRUE),
+            .groups = "drop"
+          )
+      )
+    }
+  }
+} else {
+  cat("Set count_response_var to run count-response checks.\n")
+}
+```
+
+Consider group structure, exposure or observation time, excess zeros, and the scientific data-generating process before choosing a count model.
+
+### Survival response
+
+Set both `survival_time_var` and `survival_event_var` for survival data. Confirm the event coding and units from the study protocol and data dictionary; this notebook does not assume which event value means an event.
+
+```{r}
+#| label: survival-response
+
+if (!is.null(survival_time_var) && !is.null(survival_event_var)) {
+  missing_survival_vars <- setdiff(
+    c(survival_time_var, survival_event_var),
+    names(dat)
+  )
+
+  if (length(missing_survival_vars) > 0) {
+    warning(
+      "Survival variables not found: ",
+      paste(missing_survival_vars, collapse = ", "),
+      call. = FALSE
+    )
+  } else {
+    time_values <- dat[[survival_time_var]]
+
+    cat("Survival time:", survival_time_var, "\n")
+    print(summary(time_values))
+    cat("Missing times:", sum(is.na(time_values)), "\n")
+    cat("Non-positive times:", sum(time_values <= 0, na.rm = TRUE), "\n")
+
+    cat("\nEvent/censoring counts for", survival_event_var, ":\n")
+    print(table(dat[[survival_event_var]], useNA = "ifany"))
+
+    if (length(group_vars) > 0) {
+      cat("\nEvent/censoring counts by configured groups:\n")
+      print(
+        dat |>
+          dplyr::count(
+            dplyr::across(dplyr::all_of(c(group_vars, survival_event_var))),
+            name = "n"
+          )
+      )
+    }
+  }
+} else {
+  cat(
+    "Set survival_time_var and survival_event_var to run survival-data checks.\n"
+  )
+}
+```
+
+Check time units, event coding, censoring reasons, and whether observations are independent. Any Kaplan-Meier plots or model diagnostics should be added to the project-specific survival analysis notebook.
+
+## 11. Preliminary visualizations
+
+Create plots that answer project-specific exploratory questions. Select axes and grouping variables deliberately, and use plots to identify patterns to investigate—not as formal evidence of an effect.
+
+Example for a continuous response by a continuous predictor and grouping factor:
 
 ```{r}
 #| eval: false
 
-table(dat$vial)
-
-summary(
-  table(dat$vial)
-)
-```
-
-Questions:
-
-* Are grouping levels sufficiently replicated?
-* Are many levels represented by a single observation?
-* Is a random effect biologically justified?
-
----
-
-# Distribution assessment
-
-For count responses, replace `offspring` with your response variable.
-
-```{r}
-#| eval: false
-
-mean(dat$offspring)
-
-var(dat$offspring)
-```
-
-Interpretation:
-
-* Variance approximately equal to mean: Poisson may be reasonable.
-* Variance substantially greater than mean: negative binomial models will often be preferable.
-
----
-
-# Preliminary visualisations
-
-Construct exploratory figures relevant to the planned analyses.
-
-Adjust variable names to match the current dataset.
-
-Example:
-
-```{r}
-#| eval: false
-
-ggplot(
+ggplot2::ggplot(
   dat,
-  aes(
-    diet_c,
-    offspring,
+  ggplot2::aes(
+    x = diet,
+    y = offspring,
     colour = sleep
   )
 ) +
-
-  geom_point(
-    alpha = 0.3
-  ) +
-
-  geom_smooth(
-    method = "loess",
-    se = TRUE
-  ) +
-
-  facet_wrap(
-    ~ sex
+  ggplot2::geom_point(alpha = 0.4) +
+  ggplot2::geom_smooth(method = "loess", se = TRUE) +
+  ggplot2::facet_wrap(~ sex) +
+  ggplot2::labs(
+    x = "Diet",
+    y = "Offspring number",
+    colour = "Sleep treatment"
   )
 ```
 
-Questions:
-
-* Are interactions visually plausible?
-* Are nonlinear patterns present?
-* Are strong treatment effects visible?
-
-No formal inference should be made from these exploratory plots.
-
----
-
-# Planned analysis
-
-Review the relevant analysis entry in:
-
-```text
-data/metadata/project_info.yml
-```
+For a continuous variable across categories, consider showing individual observations alongside a summary:
 
 ```{r}
-project_info$analysis_plan
+#| eval: false
+
+ggplot2::ggplot(
+  dat,
+  ggplot2::aes(x = sleep, y = offspring)
+) +
+  ggplot2::geom_boxplot(outlier.shape = NA) +
+  ggplot2::geom_jitter(width = 0.15, alpha = 0.4) +
+  ggplot2::labs(x = "Sleep treatment", y = "Offspring number")
 ```
 
-Verify that:
-
-* response variables are correct;
-* predictors are correct;
-* random effects are appropriate;
-* planned analyses remain sensible after EDA.
-
----
-
-# EDA conclusions
-
-Summarise major findings here.
-
-Example:
-
-* Missingness was low (less than 2%).
-* Treatment groups were balanced.
-* No extreme outliers required investigation.
-* Response distributions were right skewed.
-* Count responses exhibited overdispersion.
-* A negative binomial GLMM appears appropriate.
-* Preliminary plots suggested a potential interaction between diet and sleep treatment.
-
----
-
-# Save EDA report summary
+## 12. Review the planned analysis
 
 ```{r}
-writeLines(
-  c(
-    paste(
-      "Date:",
-      Sys.Date()
-    ),
+#| label: planned-analysis
 
-    paste(
-      "Dataset:",
-      dataset_label
-    ),
+if (is.null(project_info)) {
+  cat("Project metadata file was not found.\n")
+} else {
+  print(project_info$analysis_plan)
+}
+```
 
-    paste(
-      "Rows:",
-      nrow(dat)
-    ),
+Review whether the response, predictors, grouping structure, and planned model match the data and research questions. Update `data/metadata/project_info.yml` if the analysis plan changes, and document why.
 
-    paste(
-      "Columns:",
-      ncol(dat)
-    )
-  ),
+## 13. EDA findings and decisions
 
-  here::here(
-    "results",
-    paste0(
-      "eda_summary_",
-      dataset_label,
-      ".txt"
-    )
-  )
+Complete this section in the project-specific notebook. Record observations and decisions, not just plots.
+
+### Data quality
+
+- Unexpected values or coding issues:
+- Missingness patterns requiring follow-up:
+- Duplicate or potentially duplicated records:
+- Outliers investigated and conclusions:
+- Any cleaning or exclusion decisions and their justification:
+
+### Design and distributions
+
+- Sample sizes and balance across key groups:
+- Response distribution and notable features:
+- Grouping, repeated-measures, or exposure structure:
+- Relationships or nonlinear patterns worth investigating:
+
+### Analysis plan
+
+- Planned model(s) and rationale:
+- Assumptions or data requirements to check during modelling:
+- Changes made to the planned analysis and why:
+
+## 14. Save a brief EDA summary
+
+```{r}
+#| label: save-summary
+
+results_dir <- here::here("results")
+dir.create(results_dir, recursive = TRUE, showWarnings = FALSE)
+
+missing_cells <- sum(is.na(dat))
+missing_percent <- round(100 * missing_cells / (nrow(dat) * ncol(dat)), 2)
+
+summary_lines <- c(
+  paste("Date:", Sys.Date()),
+  paste("Dataset:", dataset_label),
+  paste("File:", data_file),
+  paste("Rows:", nrow(dat)),
+  paste("Columns:", ncol(dat)),
+  paste("Duplicate rows:", sum(duplicated(dat))),
+  paste("Missing cells:", missing_cells),
+  paste("Missing cells percent:", missing_percent),
+  paste("Continuous variables:", paste(continuous_vars, collapse = ", ")),
+  paste("Categorical variables:", paste(categorical_vars, collapse = ", ")),
+  paste("Grouping variables:", paste(group_vars, collapse = ", "))
 )
+
+writeLines(
+  summary_lines,
+  here::here("results", paste0("eda_summary_", dataset_label, ".txt"))
+)
+
+cat("Saved summary to results/eda_summary_", dataset_label, ".txt\n", sep = "")
 ```
 
----
+## Next step
 
-# Next step
-
-Create and populate a matching modelling notebook by using **File** and **Save As...** on the relevant modelling template first.
-
-Examples:
-
-```text
-03a_eda_survival.qmd
-        ↓
-05_survival_analysis.qmd
-
-03b_eda_fecundity.qmd
-        ↓
-04a_glmm_fecundity.qmd
-
-03c_eda_metabolism.qmd
-        ↓
-04b_lmm_metabolism.qmd
-```
-
-Formal hypothesis testing should only begin after exploratory data analysis has been completed and documented.
+Create a project-specific copy of the relevant modelling template. Use the EDA findings to guide the model specification, then assess assumptions with model-appropriate diagnostics. EDA plots and marginal distributions are not substitutes for those diagnostics.
