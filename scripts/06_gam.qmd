@@ -1,1 +1,372 @@
+---
+title: "04 Longitudinal GAM Analysis"
+author: "Zajitschek Lab Analysis Template"
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    code-fold: true
+    code-tools: true
+execute:
+  warning: false
+  message: false
+---
 
+# Purpose
+
+Use this notebook for longitudinal trajectory analyses across age using Generalised Additive Models (`mgcv::gam()` with `REML`), supporting either individual level (`id`) or vial level (`vial`) random effects, formal location versus shape comparisons across groups, and an optional `JMbayes2` joint model when longitudinal measurements are paired with survival outcomes on the same individuals.
+
+Keep this template unchanged. Create a project specific copy and document study specific decisions there.
+
+## 1. Configure the analysis
+
+```{r}
+#| label: configure
+
+data_file <- "longitudinal_clean.csv"
+
+# Core variables
+response_var <- "trait_value"
+age_var <- "age_days"
+group_var <- "diet_c"
+covariate_vars <- c("sex", "sleep")
+
+# Random effect structure: "individual" or "vial"
+random_level <- "individual"
+id_var <- "individual_id"
+vial_var <- "vial"
+
+# Basis dimension for age smooths (check with gam.check() and increase if needed)
+k_age <- 8
+
+# GAM family (e.g., stats::gaussian(), stats::Gamma(link = "log"), mgcv::nb())
+gam_family <- stats::gaussian()
+
+# Missing data handling: "stop" or "complete_case"
+missing_data_action <- "stop"
+
+# Optional joint model (longitudinal + survival via JMbayes2)
+# Requires longitudinal rows per individual AND a survival dataset with id_var, surv_time_var, surv_status_var
+run_joint_model <- FALSE
+surv_data_file <- "survival_clean.csv"
+surv_time_var <- "time_days"
+surv_status_var <- "status"
+
+set.seed(686)
+
+## 2. Load project setup and data
+
+#| label: load-data
+
+source(here::here("scripts", "_setup.R"))
+
+data_path <- here::here("data", "processed", data_file)
+
+if (!file.exists(data_path)) {
+  stop("Longitudinal dataset not found: ", data_path, call. = FALSE)
+}
+
+dat <- readr::read_csv(data_path, show_col_types = FALSE)
+
+if (nrow(dat) == 0) {
+  stop("The longitudinal dataset has no rows.", call. = FALSE)
+}
+
+cat("Dataset:", data_file, "\n")
+cat("Rows:", nrow(dat), "\n")
+cat("Random-effect level:", random_level, "\n")
+
+## 3. Validate variables and handle missing values
+
+#| label: validate-and-clean
+
+if (!random_level %in% c("individual", "vial")) {
+  stop("random_level must be 'individual' or 'vial'.", call. = FALSE)
+}
+
+if (!missing_data_action %in% c("stop", "complete_case")) {
+  stop("missing_data_action must be 'stop' or 'complete_case'.", call. = FALSE)
+}
+
+re_var <- if (random_level == "individual") id_var else vial_var
+
+required_vars <- unique(
+  c(response_var, age_var, group_var, covariate_vars, re_var)
+)
+
+missing_vars <- setdiff(required_vars, names(dat))
+if (length(missing_vars) > 0) {
+  stop(
+    "Missing required variables in dataset: ",
+    paste(missing_vars, collapse = ", "),
+    call. = FALSE
+  )
+}
+
+if (!is.numeric(dat[[age_var]])) {
+  stop("Age variable must be numeric.", call. = FALSE)
+}
+
+if (!is.numeric(dat[[response_var]])) {
+  stop("Response variable must be numeric.", call. = FALSE)
+}
+
+missing_rows <- !stats::complete.cases(dat[, required_vars, drop = FALSE])
+cat("Rows in source dataset:", nrow(dat), "\n")
+cat("Rows missing required variables:", sum(missing_rows), "\n")
+
+if (any(missing_rows) && missing_data_action == "stop") {
+  stop(
+    "Missing values found in required variables. Clean data or set missing_data_action <- 'complete_case'.",
+    call. = FALSE
+  )
+}
+
+model_data <- if (missing_data_action == "complete_case") {
+  dat[!missing_rows, , drop = FALSE]
+} else {
+  dat
+}
+
+model_data[[group_var]] <- factor(model_data[[group_var]])
+model_data[[re_var]] <- factor(model_data[[re_var]])
+for (cv in covariate_vars) {
+  if (is.character(model_data[[cv]])) {
+    model_data[[cv]] <- factor(model_data[[cv]])
+  }
+}
+model_data <- droplevels(model_data)
+
+cat("Analytical rows:", nrow(model_data), "\n")
+cat("Groups (", group_var, "):", paste(levels(model_data[[group_var]]), collapse = ", "), "\n")
+cat("Unique random-effect clusters (", re_var, "):", nlevels(model_data[[re_var]]), "\n")
+
+## 4. Fit GAMs for location vs. shape across groups
+-  Location only model (m_location): Includes group_var as a parametric factor (allowing vertical shifts or location differences between groups) plus a shared smooth over age_var and a random effect smooth s(re_var, bs = "re") for individuals or vials.
+
+-  Shape + location model (m_shape): Adds group specific smooths over age_var via s(age_var, by = group_var, ...) so trajectory shapes across age can vary by group.
+
+-  Random trajectory slopes (optional): If trajectories within individuals or vials also bend over time, consider adding a factor smooth term s(age_var, re_var, bs = "fs") when sample size and computation time permit.
+
+#| label: fit-location-shape-gams
+
+cov_rhs <- if (length(covariate_vars) > 0) {
+  paste(covariate_vars, collapse = " + ")
+} else {
+  NULL
+}
+
+re_term <- paste0("s(", re_var, ", bs = \"re\")")
+shared_age_term <- paste0("s(", age_var, ", k = ", k_age, ")")
+group_age_term <- paste0("s(", age_var, ", by = ", group_var, ", k = ", k_age, ")")
+
+rhs_location <- paste(
+  c(group_var, cov_rhs, shared_age_term, re_term),
+  collapse = " + "
+)
+
+rhs_shape <- paste(
+  c(group_var, cov_rhs, shared_age_term, group_age_term, re_term),
+  collapse = " + "
+)
+
+f_location <- stats::as.formula(paste(response_var, "~", rhs_location))
+f_shape <- stats::as.formula(paste(response_var, "~", rhs_shape))
+
+m_location <- mgcv::gam(
+  formula = f_location,
+  family = gam_family,
+  data = model_data,
+  method = "REML"
+)
+
+m_shape <- mgcv::gam(
+  formula = f_shape,
+  family = gam_family,
+  data = model_data,
+  method = "REML"
+)
+
+cat("=== Location-only GAM summary ===\n")
+print(summary(m_location))
+
+cat("\n=== Shape + location GAM summary ===\n")
+print(summary(m_shape))
+
+## 5. Formal test of location vs. shape differences between groups
+Shape test: Compares m_location (shared age curve) against m_shape (group specific age curves) using mgcv::anova.gam(..., test = "Chisq") and AIC (AIC(m_location, m_shape)). Evidence for differing shapes means trajectory form across age depends on group.
+
+Location test: Evaluates parametric group contrasts (group_var) in m_location (when shapes are parallel) or compares predicted group curves across age when shapes diverge.
+
+#| label: test-location-vs-shape
+
+cat("=== Shape comparison (shared age smooth vs. group-specific age smooths) ===\n")
+print(mgcv::anova.gam(m_location, m_shape, test = "Chisq"))
+
+aic_comp <- stats::AIC(m_location, m_shape)
+aic_comp$delta_AIC <- round(aic_comp$AIC - min(aic_comp$AIC), 2)
+cat("\n=== AIC comparison (Location vs. Shape) ===\n")
+print(aic_comp)
+
+cat("\n=== Parametric terms (Location / intercept shifts in m_location) ===\n")
+print(summary(m_location)$p.table)
+
+## 6. Model diagnostics (gam.check) and predicted age trajectories
+
+Always inspect mgcv::gam.check() to verify basis dimension k (look for edf close to k' and low k-index p values) and residual patterns.
+
+#| label: diagnostics-and-predictions
+
+cat("=== gam.check: m_location ===\n")
+mgcv::gam.check(m_location)
+
+cat("\n=== gam.check: m_shape ===\n")
+mgcv::gam.check(m_shape)
+
+age_seq <- seq(
+  from = min(model_data[[age_var]], na.rm = TRUE),
+  to = max(model_data[[age_var]], na.rm = TRUE),
+  length.out = 100
+)
+
+pred_grid <- expand.grid(
+  age_tmp = age_seq,
+  grp_tmp = levels(model_data[[group_var]]),
+  stringsAsFactors = FALSE
+)
+names(pred_grid) <- c(age_var, group_var)
+pred_grid[[group_var]] <- factor(pred_grid[[group_var]], levels = levels(model_data[[group_var]]))
+
+for (cv in covariate_vars) {
+  if (is.factor(model_data[[cv]])) {
+    pred_grid[[cv]] <- factor(levels(model_data[[cv]])[1], levels = levels(model_data[[cv]]))
+  } else {
+    pred_grid[[cv]] <- stats::median(model_data[[cv]], na.rm = TRUE)
+  }
+}
+
+pred_grid[[re_var]] <- factor(levels(model_data[[re_var]])[1], levels = levels(model_data[[re_var]]))
+
+pred_obj <- stats::predict(
+  m_shape,
+  newdata = pred_grid,
+  type = "link",
+  se.fit = TRUE,
+  exclude = re_term
+)
+
+link_inv <- gam_family$linkinv
+pred_grid$fit_link <- pred_obj$fit
+pred_grid$se_link <- pred_obj$se.fit
+pred_grid$pred <- link_inv(pred_obj$fit)
+pred_grid$ci_low <- link_inv(pred_obj$fit - 1.96 * pred_obj$se.fit)
+pred_grid$ci_high <- link_inv(pred_obj$fit + 1.96 * pred_obj$se.fit)
+
+p_traj <- ggplot2::ggplot(
+  pred_grid,
+  ggplot2::aes(
+    x = .data[[age_var]],
+    y = pred,
+    colour = .data[[group_var]],
+    fill = .data[[group_var]]
+  )
+) +
+  ggplot2::geom_ribbon(
+    ggplot2::aes(ymin = ci_low, ymax = ci_high),
+    alpha = 0.18,
+    colour = NA
+  ) +
+  ggplot2::geom_line(linewidth = 1) +
+  ggplot2::labs(
+    x = paste0("Age (", age_var, ")"),
+    y = paste0("Predicted ", response_var),
+    colour = group_var,
+    fill = group_var,
+    title = "Predicted longitudinal trajectories across age by group"
+  ) +
+  ggplot2::theme_minimal()
+
+print(p_traj)
+
+## 7. Optional joint model (JMbayes2) for longitudinal + survival data
+
+Use this section only when run_joint_model <- TRUE and you have longitudinal repeated measures per individual (id_var) linked to a time to event dataset (surv_data_file) for the same individuals. JMbayes2::jm() jointly fits a linear mixed effects submodel (nlme::lme) for the longitudinal trajectory and a Cox submodel (survival::coxph(..., model = TRUE)) for survival. Note that this requires subject level longitudinal data rather than vial level aggregation.
+
+#| label: joint-model
+#| eval: !expr isTRUE(run_joint_model)
+
+surv_path <- here::here("data", "processed", surv_data_file)
+if (!file.exists(surv_path)) {
+  stop("Survival dataset not found for joint model: ", surv_path, call. = FALSE)
+}
+
+surv_dat <- readr::read_csv(surv_path, show_col_types = FALSE)
+
+if (!all(c(id_var, surv_time_var, surv_status_var) %in% names(surv_dat))) {
+  stop("Survival dataset must contain id_var, surv_time_var, and surv_status_var.", call. = FALSE)
+}
+
+long_jm <- model_data
+long_jm[[id_var]] <- factor(long_jm[[id_var]])
+surv_jm <- surv_dat
+surv_jm[[id_var]] <- factor(surv_jm[[id_var]], levels = levels(long_jm[[id_var]]))
+
+lme_fixed <- stats::as.formula(
+  paste(response_var, "~", paste(c(age_var, group_var, covariate_vars), collapse = " + "))
+)
+lme_random <- stats::as.formula(paste("~", age_var, "|", id_var))
+
+cox_rhs <- paste(c(group_var, covariate_vars), collapse = " + ")
+cox_form <- stats::as.formula(
+  paste0("survival::Surv(", surv_time_var, ", ", surv_status_var, ") ~ ", cox_rhs)
+)
+
+lme_fit <- nlme::lme(
+  fixed = lme_fixed,
+  random = lme_random,
+  data = long_jm,
+  control = nlme::lmeControl(opt = "optim")
+)
+
+cox_fit <- survival::coxph(
+  formula = cox_form,
+  data = surv_jm,
+  model = TRUE
+)
+
+jm_fit <- JMbayes2::jm(
+  Mixed_objects = lme_fit,
+  Surv_object = cox_fit,
+  time_var = age_var
+)
+
+print(summary(jm_fit))
+
+## 8. Save outputs and reproducibility record
+
+#| label: save-and-session
+
+results_dir <- here::here("results")
+models_dir <- here::here("results", "models")
+figures_dir <- here::here("results", "figures")
+
+dir.create(results_dir, recursive = TRUE, showWarnings = FALSE)
+dir.create(models_dir, recursive = TRUE, showWarnings = FALSE)
+dir.create(figures_dir, recursive = TRUE, showWarnings = FALSE)
+
+dataset_label <- sub("_clean$", "", tools::file_path_sans_ext(basename(data_file)))
+
+saveRDS(
+  list(m_location = m_location, m_shape = m_shape),
+  file = file.path(models_dir, paste0(dataset_label, "_gam_", random_level, ".rds"))
+)
+
+ggplot2::ggsave(
+  filename = file.path(figures_dir, paste0(dataset_label, "_gam_trajectories.png")),
+  plot = p_traj,
+  width = 8,
+  height = 6,
+  dpi = 300
+)
+
+sessionInfo()
