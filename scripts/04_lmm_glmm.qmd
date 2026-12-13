@@ -1,460 +1,556 @@
 ---
-title: "04 GLM, LMM, and GLMM Workflow"
+title: "04 Linear and Generalized Models"
 author: "Zajitschek Lab Analysis Template"
 format:
   html:
     toc: true
+    toc-depth: 3
     code-fold: true
+    code-tools: true
 execute:
   warning: false
   message: false
 ---
 
-## GLM, LMM, and GLMM workflow overview
+# Purpose
 
-0. Load data
-1. Modelling philosophy
-2. Linear models (`lm`)
-3. Generalised linear models (`glm`)
-4. Linear mixed models (`lmer`)
-5. Generalised linear mixed models (`glmmTMB`)
-6. Random intercepts and slopes
-7. Diagnostics
-8. Omnibus tests
-9. `emmeans` and `emtrends`
-10. Publication figures
-11. Reporting
-12. Saving outputs
----
+Use this notebook for one project-specific linear model (LM), generalized linear model (GLM), linear mixed model (LMM), or generalized linear mixed model (GLMM).
 
-## Load data
-```r
-source(
-  here::here(
-    "scripts",
-    "_setup.R"
+Keep the model formula explicit: it should show the response, every fixed-effect predictor and interaction, and any random effects. Do not select or remove terms by automated stepwise procedures. Choose the model based on the study design, scientific question, data, and exploratory analysis.
+
+Keep this template unchanged. Create a project-specific copy and document the analysis decisions and results there.
+
+## 1. Configure the analysis
+
+Update these settings in the project-specific copy. The formula below is the complete model specification.
+
+```{r}
+#| label: configure
+
+data_file <- "02_clean_data.csv"
+
+# Choose: "lm", "glm", "lmm", or "glmmTMB"
+model_type <- "lmm"
+
+# For glm: "gaussian", "binomial", "poisson", or "gamma"
+# For glmmTMB: "gaussian", "binomial", "poisson", "nbinom1",
+#              "nbinom2", "gamma", or "beta"
+family_name <- "gaussian"
+
+# Write the full model formula here.
+# This LMM example includes a random intercept for family.
+model_formula <- lifespan ~ sex * diet_c * sleep + (1 | family)
+
+# Examples of alternative specifications; uncomment and adapt ONE formula:
+#
+# Independent-observation LM:
+# model_formula <- lifespan ~ sex * diet_c * sleep
+#
+# Count GLMM:
+# model_formula <- offspring_number ~ sex * diet_c * sleep + (1 | family)
+#
+# Random slope, when supported by the study design:
+# model_formula <- offspring_number ~ sex * diet_c * sleep +
+#   (1 + diet_c | family)
+
+# Set this only after deciding how to handle missing model data.
+# "stop" is safest for a template: it requires cleaning or a documented
+# missing-data method before fitting.
+missing_data_action <- "stop"
+
+# Optional: specify planned estimated marginal means in the section below.
+# Leave NULL until project-specific comparisons have been chosen.
+emmeans_specs <- NULL
+emmeans_at <- NULL
+contrast_adjustment <- "tukey"
+
+set.seed(686)
+```
+
+For `lm` and `glm`, use a formula without random-effect terms. For `lmm` and `glmmTMB`, include appropriate random effects in the same formula. A random intercept is not automatically needed: justify grouping terms from the sampling or experimental design.
+
+For binomial models, check the response coding and reference level. For count models, consider exposure, excess zeros, overdispersion, and the design when selecting a family. A beta-family response must be strictly between zero and one.
+
+## 2. Load project setup and data
+
+```{r}
+#| label: load-data
+
+source(here::here("scripts", "_setup.R"))
+
+data_path <- here::here("data", "processed", data_file)
+
+if (!file.exists(data_path)) {
+  stop("Analysis dataset not found: ", data_path, call. = FALSE)
+}
+
+dat <- readr::read_csv(data_path, show_col_types = FALSE)
+
+if (nrow(dat) == 0) {
+  stop("The analysis dataset has no rows.", call. = FALSE)
+}
+
+if (!inherits(model_formula, "formula")) {
+  stop("model_formula must be an R formula.", call. = FALSE)
+}
+
+cat("Dataset:", data_file, "\n")
+cat("Rows:", nrow(dat), "\n")
+cat("Model type:", model_type, "\n")
+cat("Family:", family_name, "\n")
+cat("Exact formula used:\n")
+print(model_formula)
+```
+
+## 3. Validate formula and model data
+
+The model formula is the record of which variables are used. Check that every referenced data column exists, including grouping variables.
+
+```{r}
+#| label: validate-model
+
+valid_model_types <- c("lm", "glm", "lmm", "glmmTMB")
+
+if (!model_type %in% valid_model_types) {
+  stop(
+    "model_type must be one of: ",
+    paste(valid_model_types, collapse = ", "),
+    call. = FALSE
   )
-)
+}
 
-dat <-
-  readr::read_csv(
-    here::here(
-      "data",
-      "processed",
-      "02_clean_data.csv"
-    )
+if (model_type %in% c("lm", "lmm") &&
+    !identical(family_name, "gaussian")) {
+  stop(
+    "Use family_name = 'gaussian' for lm and lmm models.",
+    call. = FALSE
   )
-```
+}
 
-## A. Modelling philosophy
+model_variables <- all.vars(model_formula)
+missing_variables <- setdiff(model_variables, names(dat))
 
-The default workflow in this template is:
-
-* Formulate biological hypotheses.
-* Specify the full biologically motivated model.
-* Select an appropriate error distribution.
-* Specify random effects if observations are not independent.
-* Assess model assumptions.
-* Test model terms using omnibus tests.
-* Interpret estimated marginal means, contrasts, and slopes.
-* Visualise model predictions.
-* Report effect sizes with confidence intervals.
-* Avoid routine stepwise model selection.
-
-Interpret biology, not coefficient tables.
-
-## B. Linear models (`lm`)
-
-Use when:
-
-* response is continuous
-* residuals approximately Gaussian
-* no random effects needed
-
-Example:
-
-```r
-m_lm <- lm(
-  lifespan ~
-    sex * diet_c * sleep,
-  data = dat
-)
-```
-
-Diagnostic checks:
-
-```r
-performance::check_model(m_lm)
-```
-
-In practice, biological data often require mixed models instead.
-
-## C. Generalised linear models (`glm`)
-
-This section becomes the entry point for non-Gaussian analyses.
-
-### Binary response
-
-```r
-m_glm_binomial <- glm(
-  alive ~
-    sex *
-    diet_c *
-    sleep,
-  family = binomial,
-  data = dat
-)
-```
-
-### Count response
-
-```r
-m_glm_poisson <- glm(
-  offspring ~
-    sex *
-    diet_c *
-    sleep,
-  family = poisson,
-  data = dat
-)
-```
-
-### Check overdispersion
-
-```r
-performance::check_overdispersion(
-  m_glm_poisson
-)
-```
-
-If overdispersed:
-
-Prefer negative-binomial models.
-
-### Visualise predictions
-
-```r
-plot_predictions(
-  m_glm_binomial,
-  condition = c(
-    "diet_c",
-    "sleep",
-    "sex"
+if (length(missing_variables) > 0) {
+  stop(
+    "Formula variables not found in the dataset: ",
+    paste(missing_variables, collapse = ", "),
+    call. = FALSE
   )
+}
+
+random_terms <- lme4::findbars(model_formula)
+
+if (model_type %in% c("lm", "glm") &&
+    length(random_terms) > 0) {
+  stop(
+    "lm and glm formulas cannot contain random effects. ",
+    "Use lmm or glmmTMB, or remove the random-effect term.",
+    call. = FALSE
+  )
+}
+
+if (model_type %in% c("lmm", "glmmTMB") &&
+    length(random_terms) == 0) {
+  stop(
+    "This mixed-model specification has no random-effect term. ",
+    "Add a justified random effect or choose lm/glm.",
+    call. = FALSE
+  )
+}
+
+cat("Variables referenced by the formula:\n")
+print(model_variables)
+
+cat("\nRandom-effect terms in the formula:\n")
+if (length(random_terms) == 0) {
+  cat("None\n")
+} else {
+  print(random_terms)
+}
+```
+
+## 4. Handle missing values explicitly
+
+By default, the notebook stops if any model variable is missing. Investigate missingness and address it in the cleaning notebook or implement a justified missing-data method before modelling. Complete-case analysis is not suitable in every case.
+
+If complete-case analysis is justified for this project, set `missing_data_action <- "complete_case"` in the configuration and report the exclusions.
+
+```{r}
+#| label: missing-data
+
+if (!missing_data_action %in% c("stop", "complete_case")) {
+  stop(
+    "missing_data_action must be 'stop' or 'complete_case'.",
+    call. = FALSE
+  )
+}
+
+missing_model_rows <- !stats::complete.cases(
+  dat[, model_variables, drop = FALSE]
 )
+
+n_missing_model_rows <- sum(missing_model_rows)
+
+cat("Rows in source dataset:", nrow(dat), "\n")
+cat("Rows missing one or more model variables:",
+    n_missing_model_rows, "\n")
+
+if (n_missing_model_rows > 0 &&
+    missing_data_action == "stop") {
+  stop(
+    "Missing values were found in model variables. Investigate them, ",
+    "then clean the data or explicitly justify complete-case analysis.",
+    call. = FALSE
+  )
+}
+
+model_data <- if (missing_data_action == "complete_case") {
+  dat[!missing_model_rows, , drop = FALSE]
+} else {
+  dat
+}
+
+model_data <- droplevels(model_data)
+
+cat("Rows used for analysis:", nrow(model_data), "\n")
 ```
 
-## D. Linear mixed models (`lmer`)
+## 5. Fit the model
 
-### Random intercept
+The same explicit `model_formula` is passed to the selected model fitter. For an LMM, `REML = TRUE` is used for estimation. If comparing fixed-effects structures for an LMM, refit candidate models with maximum likelihood and use the same observations.
 
-```r
-m_lmm <- lmer(
-  lifespan ~
-    sex *
-    diet_c *
-    sleep +
-    (1 | family),
-  data = dat
-)
-```
+```{r}
+#| label: fit-model
 
-### Diagnostics
+glm_family <- function(name) {
+  switch(
+    name,
+    gaussian = stats::gaussian(),
+    binomial = stats::binomial(),
+    poisson = stats::poisson(),
+    gamma = stats::Gamma(),
+    stop("Unsupported glm family: ", name, call. = FALSE)
+  )
+}
 
-```r
-performance::check_model(
-  m_lmm
-)
-```
+glmmTMB_family <- function(name) {
+  switch(
+    name,
+    gaussian = stats::gaussian(),
+    binomial = stats::binomial(),
+    poisson = stats::poisson(),
+    nbinom1 = glmmTMB::nbinom1(),
+    nbinom2 = glmmTMB::nbinom2(),
+    gamma = glmmTMB::Gamma(),
+    beta = glmmTMB::beta_family(),
+    stop("Unsupported glmmTMB family: ", name, call. = FALSE)
+  )
+}
 
-### Random effects
+model <- switch(
+  model_type,
 
-```r
-ranef(m_lmm)
-```
-
-## E. Generalised linear mixed models (`glmmTMB`)
-
-This becomes the main section.
-
-### Binary GLMM
-
-```r
-m_glmm_binom <- glmmTMB(
-  alive ~
-    sex *
-    diet_c *
-    sleep +
-    (1 | family),
-  family = binomial,
-  data = dat
-)
-```
-
-### Count GLMM
-
-```r
-m_glmm_nb <- glmmTMB(
-  offspring ~
-    sex *
-    diet_c *
-    sleep +
-    (1 | family),
-  family = nbinom2,
-  data = dat
-)
-```
-
-## F. Random intercepts and slopes
-
-This deserves a dedicated section.
-
-### Random intercept
-
-```r
-(1 | family)
-```
-
-Interpretation:
-
-* Families differ in baseline response.
-* Diet effect assumed identical.
-
-### Random slope
-
-```r
-(1 + diet_c | family)
-```
-
-Interpretation:
-
-* Families differ in baseline response and diet response.
-
-### Example
-
-```r
-m_random_slope <- glmmTMB(
-  offspring ~
-    sex *
-    diet_c *
-    sleep +
-    (1 + diet_c | family),
-  family = nbinom2,
-  data = dat
-)
-```
-
-### Compare structures
-
-```r
-AIC(
-  m_glmm_nb,
-  m_random_slope
-)
-```
-
-### Visual explanation
-
-Add notes or plots comparing random intercept and random slope behaviour across families.
-
-## G. Diagnostics
-
-Place all DHARMa diagnostics here.
-
-```r
-sim <- DHARMa::simulateResiduals(
-  m_glmm_nb
-)
-```
-
-### Diagnostic plot
-
-```r
-plot(sim)
-```
-
-### Uniformity
-
-```r
-testUniformity(sim)
-```
-
-### Dispersion
-
-```r
-testDispersion(sim)
-```
-
-### Zero inflation
-
-```r
-testZeroInflation(sim)
-```
-
-### Model fit
-
-```r
-performance::check_model(
-  m_glmm_nb
-)
-```
-
-## H. Omnibus tests
-
-Use:
-
-```r
-joint_tests(
-  m_glmm_nb
-)
-```
-
-Example result:
-
-| Effect | F | P |
-| --- | --- | --- |
-| Sex | 4.1 | 0.043 |
-| Diet | 28.2 | less than 0.001 |
-| Sleep | 2.5 | 0.11 |
-| Sex × Diet × Sleep | 6.3 | 0.013 |
-
-Interpretation:
-
-Summarise the main and interaction effects in biological terms here.
-
-## I. `emmeans` and `emtrends`
-
-### Predicted responses
-
-```r
-emm <- emmeans(
-  m_glmm_nb,
-  ~ sex * sleep,
-  at = list(
-    diet_c = c(
-      -20,
-      0,
-      20
-    )
+  lm = stats::lm(
+    formula = model_formula,
+    data = model_data,
+    na.action = stats::na.fail
   ),
-  type = "response"
+
+  glm = stats::glm(
+    formula = model_formula,
+    family = glm_family(family_name),
+    data = model_data,
+    na.action = stats::na.fail
+  ),
+
+  lmm = lmerTest::lmer(
+    formula = model_formula,
+    data = model_data,
+    REML = TRUE,
+    na.action = stats::na.fail
+  ),
+
+  glmmTMB = glmmTMB::glmmTMB(
+    formula = model_formula,
+    family = glmmTMB_family(family_name),
+    data = model_data,
+    na.action = stats::na.fail
+  )
 )
 
-emm
+cat("Fitted model formula:\n")
+print(stats::formula(model))
+
+cat("\nModel summary:\n")
+print(summary(model))
+
+cat("\nNumber of observations used by model:\n")
+print(stats::nobs(model))
 ```
 
-### Pairwise contrasts
+## 6. Check model fit and assumptions
 
-```r
-pairs(emm)
+Assess model-appropriate diagnostics and investigate warnings, convergence issues, influential observations, and patterns in residuals before interpreting results.
+
+### Gaussian models: LM and LMM
+
+```{r}
+#| label: gaussian-diagnostics
+
+if (model_type %in% c("lm", "lmm")) {
+  print(performance::check_model(model))
+}
+
+if (model_type == "lmm") {
+  cat("Singular fit:\n")
+  print(lme4::isSingular(model, tol = 1e-4))
+
+  cat("\nRandom-effects estimates:\n")
+  print(lme4::VarCorr(model))
+}
 ```
 
-### Estimated trends
+For LMMs, a singular fit can indicate that the random-effects structure is too complex for the available information. Revisit the design, replication, and scientific rationale; do not remove terms solely to obtain a preferred p-value.
 
-```r
-emtrends(
-  m_glmm_nb,
+### Generalized models: GLM and GLMM
+
+```{r}
+#| label: generalized-diagnostics
+
+if (model_type %in% c("glm", "glmmTMB")) {
+  simulation <- DHARMa::simulateResiduals(
+    fittedModel = model,
+    n = 1000,
+    seed = 686
+  )
+
+  plot(simulation)
+
+  print(DHARMa::testUniformity(simulation))
+  print(DHARMa::testDispersion(simulation))
+  print(DHARMa::testOutliers(simulation))
+
+  if (family_name %in% c("poisson", "nbinom1", "nbinom2")) {
+    print(DHARMa::testZeroInflation(simulation))
+  }
+}
+```
+
+Use plots and tests together. For count models, consider exposure, zero-generation processes, overdispersion, and grouping structure. Do not add a zero-inflation component or change family solely to make a diagnostic test non-significant.
+
+### Collinearity
+
+```{r}
+#| label: collinearity
+
+print(performance::check_collinearity(model))
+```
+
+Interpret collinearity diagnostics in light of the design and model terms. Centering continuous predictors can improve interpretation and numerical stability but does not create independent information.
+
+## 7. Omnibus tests, when planned
+
+Use omnibus tests for prespecified scientific questions. With interactions, interpret lower-order terms conditionally and follow important interactions with planned contrasts or trends.
+
+```{r}
+#| label: joint-tests
+
+print(emmeans::joint_tests(model))
+```
+
+Review the test method and degrees-of-freedom assumptions for the fitted model. The omnibus table does not identify which specific groups differ.
+
+## 8. Estimated marginal means and contrasts
+
+Set `emmeans_specs` in the configuration only when you have chosen project-specific comparisons. If a continuous covariate is involved, specify meaningful values in `emmeans_at` that are supported by the observed data. State the multiplicity adjustment used.
+
+Example configuration:
+
+```{r}
+#| eval: false
+
+emmeans_specs <- ~ sex * sleep
+emmeans_at <- list(diet_c = c(-1, 0, 1))
+```
+
+Calculate and save the specified estimates:
+
+```{r}
+#| label: estimated-means
+
+if (is.null(emmeans_specs)) {
+  cat(
+    "No estimated marginal means configured. ",
+    "Set emmeans_specs for planned comparisons.\n"
+  )
+} else {
+  emm <- emmeans::emmeans(
+    model,
+    specs = emmeans_specs,
+    at = emmeans_at,
+    type = "response"
+  )
+
+  print(summary(emm, infer = c(TRUE, TRUE)))
+
+  emm_contrasts <- emmeans::pairs(
+    emm,
+    adjust = contrast_adjustment
+  )
+
+  print(summary(emm_contrasts, infer = c(TRUE, TRUE)))
+}
+```
+
+For interactions involving a continuous predictor, estimated trends may be more informative than comparisons at selected values:
+
+```{r}
+#| eval: false
+
+diet_trends <- emmeans::emtrends(
+  model,
   ~ sex * sleep,
   var = "diet_c"
 )
-```
 
-### Slope contrasts
+summary(diet_trends, infer = c(TRUE, TRUE))
 
-```r
-pairs(
-  emtrends(
-    m_glmm_nb,
-    ~ sex * sleep,
-    var = "diet_c"
-  )
+emmeans::pairs(
+  diet_trends,
+  adjust = "tukey"
 )
 ```
 
-## J. Publication figures
+## 9. Visualize estimates
 
-Generate predictions:
+A quick plot of the configured estimated marginal means:
 
-```r
-pred <- ggpredict(
-  m_glmm_nb,
-  terms = c(
-    "diet_c [all]",
-    "sleep",
-    "sex"
-  )
-)
+```{r}
+#| label: estimated-means-plot
+
+if (exists("emm")) {
+  print(plot(emm))
+}
 ```
 
-Publication-quality figure:
+For publication, customize labels, units, scales, and layout. Where appropriate, show observed data as well as model estimates and uncertainty. Clearly state whether intervals are confidence intervals or another uncertainty measure, and whether values are on the response or link scale.
 
-```r
-ggplot() +
-  geom_point(
-    data = dat,
-    aes(
-      diet_c,
-      offspring,
-      colour = sleep
-    ),
-    alpha = 0.2
-  ) +
-  geom_ribbon(
-    data = pred,
-    aes(
-      x = x,
-      ymin = conf.low,
-      ymax = conf.high,
-      fill = group
-    ),
-    alpha = 0.15
-  ) +
-  geom_line(
-    data = pred,
-    aes(
-      x = x,
-      y = predicted,
-      colour = group
-    ),
-    linewidth = 1.2
-  ) +
-  facet_wrap(~facet) +
-  theme_classic() +
-  labs(
-    x = "Diet quality",
-    y = "Predicted offspring number",
-    colour = "Sleep treatment",
-    fill = "Sleep treatment"
-  )
-```
+## 10. Model comparisons, if planned
 
-## K. Reporting
+Do not compare models simply to find the smallest AIC or a significant p-value. Specify candidate models and the comparison rationale in advance.
+
+For nested LMMs that differ in fixed effects, compare models fit with maximum likelihood (`REML = FALSE`), using the same observations. AIC is a relative measure among candidate models, not a hypothesis test. Likelihood-ratio tests require nested models and appropriate assumptions.
+
+Record the candidate models, method, and rationale in the project-specific notebook.
+
+## 11. Report the analysis
+
+Complete these prompts in the project-specific copy.
 
 ### Methods
 
-Fecundity was analysed using a negative binomial generalised linear mixed model fitted using `glmmTMB`. Fixed effects comprised sex, sleep treatment, mean centred diet quality, and all two way and three way interactions. Family identity was included as a random intercept. Model assumptions were assessed using simulation based residual diagnostics implemented in `DHARMa`. Statistical significance of model terms was evaluated using joint tests from the `emmeans` package.
+- Response and units:
+- Full formula (as printed above):
+- Model class, family, and link:
+- Rationale for fixed effects and interactions:
+- Rationale for random effects, if present:
+- Missing-data handling and sample size:
+- Diagnostics performed and any remedial decisions:
+- Planned tests, contrasts, and multiplicity adjustment:
+- Software and package versions:
 
 ### Results
 
-Fecundity depended jointly on sex, sleep treatment and diet quality (sex × sleep × diet interaction: F = 6.3, P = 0.013). Increasing diet quality increased female fecundity under control conditions but not under sleep disruption. In contrast, male fecundity showed comparatively weak responses to either treatment (Figure 2).
+Report estimates with confidence intervals on a stated scale, analytical sample size, and relevant group sizes. Include prespecified test statistics and p-values where appropriate, and identify any multiplicity adjustment. Interpret effects biologically, distinguish estimates from uncertainty, and avoid causal claims unsupported by the design.
 
-## L. Saving outputs
+Do not copy example estimates or p-values from this template.
 
-```r
-saveRDS(
-  m_glmm_nb,
-  here::here(
-    "results",
-    "models",
-    "glmm_nb_model.rds"
-  )
+## 12. Save model and analysis specification
+
+The fitted model object contains its call and formula. This additional text file records the formula, model settings, and sample size alongside it.
+
+```{r}
+#| label: save-model
+
+models_dir <- here::here("results", "models")
+tables_dir <- here::here("results", "tables")
+
+dir.create(models_dir, recursive = TRUE, showWarnings = FALSE)
+dir.create(tables_dir, recursive = TRUE, showWarnings = FALSE)
+
+dataset_label <- sub(
+  "_clean$",
+  "",
+  tools::file_path_sans_ext(basename(data_file))
 )
+
+model_file <- paste0(
+  dataset_label,
+  "_",
+  model_type,
+  "_model.rds"
+)
+
+spec_file <- paste0(
+  dataset_label,
+  "_",
+  model_type,
+  "_specification.txt"
+)
+
+saveRDS(
+  model,
+  file = file.path(models_dir, model_file)
+)
+
+specification <- c(
+  paste("Date:", Sys.Date()),
+  paste("Dataset file:", data_file),
+  paste("Model type:", model_type),
+  paste("Family:", family_name),
+  paste("Observations used:", stats::nobs(model)),
+  paste("Missing-data action:", missing_data_action),
+  "Formula:",
+  paste(deparse(stats::formula(model)), collapse = "")
+)
+
+writeLines(
+  specification,
+  con = file.path(models_dir, spec_file)
+)
+
+if (exists("emm")) {
+  readr::write_csv(
+    as.data.frame(summary(emm, infer = c(TRUE, TRUE))),
+    file.path(
+      tables_dir,
+      paste0(dataset_label, "_estimated_means.csv")
+    )
+  )
+}
+
+if (exists("emm_contrasts")) {
+  readr::write_csv(
+    as.data.frame(summary(emm_contrasts, infer = c(TRUE, TRUE))),
+    file.path(
+      tables_dir,
+      paste0(dataset_label, "_contrasts.csv")
+    )
+  )
+}
+
+cat("Saved model:", file.path("results", "models", model_file), "\n")
+cat("Saved specification:", file.path("results", "models", spec_file), "\n")
 ```
 
-This structure is logically progressive, pedagogically useful, and consistent with the rest of the template. It also scales naturally when you later add `05_survival.qmd`, because the workflow remains consistent across every modelling framework in the repository:
+## 13. Reproducibility record
 
-1. Diagnostics
-2. Omnibus tests
-3. `emmeans` and predictions
-4. Publication figures
-5. Manuscript reporting
+```{r}
+#| label: session-info
+
+sessionInfo()
+```
+
+## Next step
+
+Update the project manuscript with the methods and results from this analysis. Check that the reported formula, diagnostics, estimates, and contrasts match the rendered report and saved outputs. Copy only reviewed, approved materials to the separate public repository.
