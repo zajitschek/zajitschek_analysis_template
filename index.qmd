@@ -1,0 +1,58 @@
+---
+title: "Project Name"
+subtitle: "Analysis workspace"
+---
+
+Welcome to this project’s analysis workspace. This page is the project-specific starting point for the team. Update the project name and links as the analysis develops.
+
+> **Data and privacy:** Keep raw data in this analysis repository. Publish only reviewed reports, figures, and tables that are appropriate for the separate public repository.
+
+## Start here
+
+1. **Set up the project details.** Complete `data/metadata/project_info.yml` and `data/metadata/data_dictionary.csv`.
+2. **Prepare the environment.** Open and run `scripts/00_project_setup.qmd`.
+3. **Add and import raw data.** Put project data in `data/raw/`, then adapt `scripts/01_import.qmd`.
+4. **Clean each dataset.** Make a dataset-specific copy of `scripts/02_cleaning.qmd`. Save cleaned data in `data/processed/`.
+5. **Explore each cleaned dataset.** Copy `scripts/03_eda.qmd` for each dataset, then document the exploration and conclusions.
+6. **Fit and document models.** Use the relevant analysis template after EDA.
+7. **Prepare outputs.** Save analysis outputs in `results/`, and prepare manuscript text in `manuscript/manuscript.qmd`.
+8. **Collaborate.** Use Git branches and pull requests so changes can be reviewed and tracked.
+
+For the full instructions, see the [workflow guide](docs/workflow.qmd).
+
+## Analysis workflow
+
+| Stage | Starting file | Project-specific use |
+|---|---|---|
+| Setup | `scripts/00_project_setup.qmd` | Run once after creating the project and restoring its R environment. |
+| Import | `scripts/01_import.qmd` | Adapt for each raw dataset; keep the imported copy unchanged by cleaning. |
+| Cleaning | `scripts/02_cleaning.qmd` | Make a separate cleaning notebook for each dataset. |
+| Exploratory analysis | `scripts/03_eda.qmd` | Make a separate EDA notebook for each cleaned dataset. |
+| GLM, LMM, or GLMM | `scripts/04_lmm_glmm.qmd` | Adapt for the response, predictors, and random-effects structure. |
+| Survival analysis | `scripts/05_survival.qmd` | Use if relevant; this template still needs content. |
+| GAM | `scripts/06_gam.qmd` | Use if relevant; this template still needs content. |
+| Meta-analysis | `scripts/07_meta_analysis.qmd` | Use if relevant; this template still needs content. |
+
+Keep reusable templates intact. Create project-specific copies—for example, `03a_eda_survival.qmd`—and do the analysis in those copies.
+
+## Project configuration
+
+The project metadata and dataset registry are in `data/metadata/project_info.yml`. The data dictionary at `data/metadata/data_dictionary.csv` should describe every dataset variable used in the analysis.
+
+Update both as the project changes, and make sure the planned analyses match the final questions and data.
+
+## Project outputs
+
+- **Processed data:** `data/processed/`
+- **Models and analysis results:** `results/`
+- **Figures and tables:** `figures/`, `tables/`, and `results/`
+- **Manuscript:** `manuscript/manuscript.qmd`
+
+Keep outputs reproducible from the project notebooks, and record important decisions in the relevant notebook.
+
+## Publication
+
+The analysis workspace is not the publication site. When results are ready, copy only approved reports and publication-ready assets to the separate public repository. Do not copy raw data or other material that should remain private.
+
+- **Public project URL:** [Add link when available]
+- **Publication notes:** [Record what was copied and when]
