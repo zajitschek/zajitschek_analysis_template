@@ -1,1 +1,7 @@
+Data manipulation and plotting workflows use tidyverse [@Wickham2019tidyverse], janitor [@Firke2024janitor], patchwork [@Pedersen2025patchwork], and cowplot [@Wilke2025cowplot].
 
+Mixed models and inference use lme4 [@Bates2015lme4], lmerTest [@Kuznetsova2017lmerTest], glmmTMB [@Brooks2017glmmTMB], emmeans [@Lenth2026emmeans], marginaleffects [@ArelBundock2024marginaleffects], and DHARMa [@Hartig2026DHARMa].
+
+Survival models and trajectory smooths use survival [@TherneauGrambsch2000], coxme [@Therneau2024coxme], survminer [@Kassambara2026survminer], and gratia [@Simpson2024gratia].
+
+Meta analytic models and orchard plots use metafor [@Viechtbauer2010metafor] and orchaRd [@Nakagawa2023orchaRd].
