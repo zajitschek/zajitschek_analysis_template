@@ -1,5 +1,5 @@
 ---
-title: "06 Meta-Analysis"
+title: "06 Meta Analysis"
 author: "Zajitschek Lab Analysis Template"
 format:
   html:
@@ -14,9 +14,9 @@ execute:
 
 # Purpose
 
-Use this notebook for a publication-ready multilevel meta-analysis and meta-regression in `metafor` and `orchaRd`. It includes a configurable literature-screening flow figure (populated with counts of records found and filtered), multilevel random-effects modelling (`rma.mv`), heterogeneity decomposition (`i2_ml`), publication bias checks and funnel plots, moderator testing, and orchard plots.
+Use this notebook for a publication ready multilevel meta analysis and meta regression in `metafor` and `orchaRd`. It includes a configurable literature screening flow figure populated with counts of records found and filtered, multilevel random effects modelling (`rma.mv`), heterogeneity decomposition (`i2_ml`), publication bias checks and funnel plots, moderator testing, and orchard plots.
 
-Keep this template unchanged. Create a project-specific copy and document study-specific inclusion criteria, effect size definitions, and moderator choices there.
+Keep this template unchanged. Create a project specific copy and document study specific inclusion criteria, effect size definitions, and moderator choices there.
 
 ## 1. Configure the analysis
 
@@ -30,13 +30,13 @@ yi_var <- "yi"
 vi_var <- "vi"
 ni_var <- "n_total"
 
-# Random-effects structure for rma.mv (study ID, effect ID, optional phylogeny or group ID)
+# Random effects structure for rma.mv (study ID, effect ID, optional phylogeny or group ID)
 study_var <- "study_id"
 effect_var <- "effect_id"
 phylo_var <- NULL
 use_phylogeny <- FALSE
 
-# Optional categorical moderator for subgroup/meta-regression and orchard plot
+# Optional categorical moderator for subgroup/meta regression and orchard plot
 moderator_var <- "moderator_group"
 run_moderator <- TRUE
 
@@ -57,12 +57,16 @@ screening_counts <- list(
   effect_sizes_extracted = 160L
 )
 
-# Missing-data handling: "stop" or "complete_case"
+# Missing data handling: "stop" or "complete_case"
 missing_data_action <- "stop"
 
 set.seed(686)
+```
 
-## 2. Load project setup and packagesCode snippet#| label: load-packages
+## 2. Load project setup and packages
+
+```{r}
+#| label: load-packages
 
 source(here::here("scripts", "_setup.R"))
 
@@ -77,10 +81,14 @@ library(metafor)
 library(orchaRd)
 library(ggplot2)
 library(dplyr)
+```
 
 ## 3. Literature search and screening flow figure
 
-This diagram displays the counts of records identified, screened, assessed at full text, and included in the synthesis. Update screening_counts in Section 1 with your exact screening numbers before rendering the final report.Code snippet#| label: screening-flow
+This diagram displays the counts of records identified, screened, assessed at full text, and included in the synthesis. Update `screening_counts` in Section 1 with your exact screening numbers before rendering the final report.
+
+```{r}
+#| label: screening-flow
 
 fmt_n <- function(x) {
   if (is.null(x) || is.na(x)) "n = NA" else paste0("n = ", format(as.integer(x), big.mark = ","))
@@ -119,9 +127,9 @@ boxes <- data.frame(
     paste0("Duplicates removed\n(", fmt_n(dup_rm), ")"),
     paste0("Records screened\n(", fmt_n(scr_n), ")"),
     paste0("Excluded at screening\n(", fmt_n(scr_ex), ")"),
-    paste0("Full-text reports assessed\n(", fmt_n(ft_n), ")"),
+    paste0("Full text reports assessed\n(", fmt_n(ft_n), ")"),
     paste0("Excluded at full text\n(", fmt_n(ft_ex), ")"),
-    paste0("Included in meta-analysis\n(", fmt_n(inc_st), " studies; ", fmt_n(inc_es), " effects)")
+    paste0("Included in meta analysis\n(", fmt_n(inc_st), " studies; ", fmt_n(inc_es), " effects)")
   ),
   fill = c("#F4F6F9", "#FFF8EB", "#F4F6F9", "#FFF8EB", "#F4F6F9", "#FFF8EB", "#EBF5EE"),
   stringsAsFactors = FALSE
@@ -131,14 +139,6 @@ boxes$xmin <- boxes$x - boxes$w / 2
 boxes$xmax <- boxes$x + boxes$w / 2
 boxes$ymin <- boxes$y - boxes$h / 2
 boxes$ymax <- boxes$y + boxes$h / 2
-
-arrows_df <- data.frame(
-  x = c(3.2, 3.2, 5.5, 3.2, 5.5, 3.2, 5.5),
-  y = c(8.35, 6.65, 7.5, 5.75, 4.9, 3.15, 2.3),
-  xend = c(3.2, 3.2, 5.5, 3.2, 5.5, 3.2, 5.5),
-  yend = c(6.65, 4.05, 7.5, 4.05, 4.9, 1.52, 2.3),
-  stringsAsFactors = FALSE
-)
 
 p_flow <- ggplot() +
   geom_rect(
@@ -188,19 +188,23 @@ p_flow <- ggplot() +
   )
 
 print(p_flow)
+```
 
-## 4. Load and validate meta-analytic datasetCode snippet#| label: load-and-validate
+## 4. Load and validate meta analytic dataset
+
+```{r}
+#| label: load-and-validate
 
 data_path <- here::here("data", "processed", data_file)
 
 if (!file.exists(data_path)) {
-  stop("Meta-analysis dataset not found: ", data_path, call. = FALSE)
+  stop("Meta analysis dataset not found: ", data_path, call. = FALSE)
 }
 
 dat <- readr::read_csv(data_path, show_col_types = FALSE)
 
 if (nrow(dat) == 0) {
-  stop("Meta-analysis dataset has no rows.", call. = FALSE)
+  stop("Meta analysis dataset has no rows.", call. = FALSE)
 }
 
 if (!missing_data_action %in% c("stop", "complete_case")) {
@@ -266,8 +270,14 @@ if (!"obs_id" %in% names(meta_dat)) {
 
 cat("Analytical effect sizes (k):", nrow(meta_dat), "\n")
 cat("Unique studies:", nlevels(meta_dat[[study_var]]), "\n")
+```
 
-## 5. Fit overall multilevel meta-analytic model (rma.mv) and heterogeneity (I2)This model accounts for multiple effect sizes within studies (study_var) and residual effect-level variance (obs_id), fitting by restricted maximum likelihood (REML). orchaRd::i2_ml() reports total and level-specific $I^2$.Code snippet#| label: fit-overall-model
+## 5. Fit overall multilevel meta analytic model (`rma.mv`) and heterogeneity (`I2`)
+
+This model accounts for multiple effect sizes within studies (`study_var`) and residual effect level variance (`obs_id`), fitting by restricted maximum likelihood (`REML`). `orchaRd::i2_ml()` reports total and level specific I squared values.
+
+```{r}
+#| label: fit-overall-model
 
 random_list <- list(
   stats::as.formula(paste0("~ 1 | ", study_var)),
@@ -283,12 +293,19 @@ mv_overall <- metafor::rma.mv(
   data = meta_dat
 )
 
-cat("=== Overall multilevel meta-analysis (rma.mv) ===\n")
+cat("=== Overall multilevel meta analysis (rma.mv) ===\n")
 print(summary(mv_overall))
 
 cat("\n=== Multilevel heterogeneity (I2) ===\n")
 print(orchaRd::i2_ml(mv_overall))
-6. Moderator meta-regression and orchard plotWhen run_moderator <- TRUE, this section fits a meta-regression across levels of moderator_var (without an intercept so each group mean and confidence/prediction interval is directly estimated) and renders an orchard plot via orchaRd::orchard_plot().Code snippet#| label: moderator-and-orchard
+```
+
+## 6. Moderator meta regression and orchard plot
+
+When `run_moderator <- TRUE`, this section fits a meta regression across levels of `moderator_var` (without an intercept so each group mean and confidence or prediction interval is directly estimated) and renders an orchard plot via `orchaRd::orchard_plot()`.
+
+```{r}
+#| label: moderator-and-orchard
 #| eval: !expr isTRUE(run_moderator)
 
 mod_formula <- stats::as.formula(paste0("~ ", moderator_var, " - 1"))
@@ -303,7 +320,7 @@ mv_mod <- metafor::rma.mv(
   data = meta_dat
 )
 
-cat("=== Moderator meta-regression summary ===\n")
+cat("=== Moderator meta regression summary ===\n")
 print(summary(mv_mod))
 
 mod_res <- orchaRd::mod_results(
@@ -324,13 +341,18 @@ p_orchard <- orchaRd::orchard_plot(
 )
 
 print(p_orchard)
+```
 
-## 7. Publication bias tests, funnel plot, and sensitivity checksIn multilevel meta-analyses (rma.mv), small-study effects and funnel asymmetry are commonly tested by including precision or sampling variance (such as sqrt(vi) or vi, or 1/sqrt(n)) as a moderator in rma.mv(), paired with a funnel plot. Because multilevel models can have complex dependence structures, this section runs both a multilevel precision meta-regression and a study-level/univariate check (metafor::rma() with regtest(), ranktest(), and trimfill()) for diagnostic reference.Code snippet#| label: publication-bias
+## 7. Publication bias tests, funnel plot, and sensitivity checks
+
+In multilevel meta analyses (`rma.mv`), small study effects and funnel asymmetry are commonly tested by including precision or sampling variance (such as `sqrt(vi)` or `vi`, or `1/sqrt(n)`) as a moderator in `rma.mv()`, paired with a funnel plot. Because multilevel models can have complex dependence structures, this section runs both a multilevel precision meta regression and a study level univariate check (`metafor::rma()` with `regtest()`, `ranktest()`, and `trimfill()`) for diagnostic reference.
+
+```{r}
+#| label: publication-bias
 
 meta_dat$sei <- sqrt(meta_dat[[vi_var]])
 meta_dat$inv_n <- if (ni_var %in% names(meta_dat)) 1 / meta_dat[[ni_var]] else NA_real_
 
-# Multilevel precision test (Egger-style meta-regression using standard error sei)
 mv_egger <- metafor::rma.mv(
   yi = meta_dat[[yi_var]],
   V = meta_dat[[vi_var]],
@@ -341,17 +363,15 @@ mv_egger <- metafor::rma.mv(
   data = meta_dat
 )
 
-cat("=== Multilevel precision meta-regression (predictor = standard error) ===\n")
+cat("=== Multilevel precision meta regression (predictor = standard error) ===\n")
 print(summary(mv_egger))
 
-# Funnel plot on overall multilevel model
 metafor::funnel(
   mv_overall,
   xlab = effect_label,
-  main = "Funnel plot (multilevel meta-analysis)"
+  main = "Funnel plot (multilevel meta analysis)"
 )
 
-# Study-aggregated univariate model for rank test and trim-and-fill sensitivity check
 study_agg <- meta_dat |>
   dplyr::group_by(.data[[study_var]]) |>
   dplyr::summarise(
@@ -367,7 +387,7 @@ uni_fit <- metafor::rma(
   method = "REML"
 )
 
-cat("\n=== Study-level univariate checks (rank test and trim-and-fill) ===\n")
+cat("\n=== Study level univariate checks (rank test and trim and fill) ===\n")
 print(metafor::ranktest(uni_fit))
 tf_fit <- metafor::trimfill(uni_fit)
 print(summary(tf_fit))
@@ -375,12 +395,15 @@ print(summary(tf_fit))
 metafor::funnel(
   tf_fit,
   xlab = effect_label,
-  main = "Trim-and-fill funnel plot (study-level summary)"
+  main = "Trim and fill funnel plot (study level summary)"
 )
+```
 
-## 8. Influence and sensitivity diagnosticsCode snippet#| label: influence-diagnostics
+## 8. Influence and sensitivity diagnostics
 
-# Cook's distances on the multilevel model
+```{r}
+#| label: influence-diagnostics
+
 cooks_mv <- stats::cooks.distance(mv_overall)
 top_inf <- order(cooks_mv, decreasing = TRUE)[seq_len(min(10L, length(cooks_mv)))]
 
@@ -396,8 +419,12 @@ inf_table <- data.frame(
 
 cat("=== Top influential effect sizes by Cook's distance (rma.mv) ===\n")
 print(inf_table, row.names = FALSE)
+```
 
-## 9. Save outputs and reproducibility recordCode snippet#| label: save-outputs
+## 9. Save outputs and reproducibility record
+
+```{r}
+#| label: save-outputs
 
 results_dir <- here::here("results")
 models_dir <- here::here("results", "models")
@@ -439,3 +466,4 @@ if (exists("p_orchard")) {
 }
 
 sessionInfo()
+```
