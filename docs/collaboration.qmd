@@ -1,1 +1,102 @@
+---
+title: "Collaboration & Publication Workflow"
+format:
+  html:
+    toc: true
+    code-fold: true
+    code-tools: true
+---
 
+## Overview
+
+This guide explains how lab members collaborate on a project in **RStudio** using **GitHub** without needing an external system terminal, keep active work and raw data **private**, and publish a clean, transparent **public** report via Quarto and GitHub Pages.
+
+The workflow uses **two repositories per manuscript/project**:
+
+1. **Private Working Repository (Internal Team):** Used during active data exploration, cleaning, modeling, and drafting. May include raw data (`data/raw/`), cleaning scripts (`01_import.qmd`, `02_cleaning.qmd`), work-in-progress analyses, and draft manuscript text.
+2. **Public Release Repository (Final Publication):** Created when sharing the finished (or publication-ready) analysis publicly on GitHub Pages. Starts from **cleaned data (`data/processed/`)** and downstream analyses—excluding raw data and raw-data cleaning pipelines.
+
+---
+
+## 1. Starting a Private Project Repository in RStudio
+
+### Create the repo on GitHub
+1. Go to the `zajitschek_analysis_template` repository on GitHub and click **Use this template** -> **Create a new repository**.
+2. Name the repository for your project (e.g., `lab-project-fecundity-aging`).
+3. Set visibility to **Private** so only authorized collaborators have access.
+
+### Clone and open in RStudio
+1. In RStudio, go to **File** -> **New Project** -> **Version Control** -> **Git**.
+2. Paste your new **private** GitHub repository URL, choose a local folder, and click **Create Project**.
+3. Once open, confirm the top-right project indicator shows your project name (using the `.Rproj` file so working paths stay anchored to the project root).
+
+### Restore the R environment
+1. In the RStudio **Console**, run:
+   ```r
+   renv::restore()
+   ```
+2. Fill out `data/metadata/project_info.yml` before importing data or running analysis scripts.
+
+---
+
+## 2. Day-to-Day Collaboration in RStudio (No External Terminal Needed)
+
+### Saving dataset-specific analyses
+Do not overwrite the base templates (`03_eda.qmd`, `04_lmm_glmm.qmd`, `05_survival.qmd`, `06_gam.qmd`, `07_meta_analysis.qmd`) directly when working on specific datasets:
+
+1. Open the relevant template in RStudio.
+2. Use **File** -> **Save As...** to create a dataset-specific file, such as:
+   * `scripts/03a_eda_survival.qmd`
+   * `scripts/04a_glmm_fecundity.qmd`
+   * `scripts/04b_lmm_metabolism.qmd`
+
+### Syncing changes with the Git pane
+Use RStudio's built-in **Git** tab (do not open an external shell unless needed):
+
+1. **Pull first:** Click the blue **Pull** arrow in the Git pane before starting a work session to get collaborators' updates.
+2. **Stage:** Tick the **Staged** box next to modified/new files you want to share.
+3. **Commit:** Click **Commit**, write a clear message (e.g., `"Add GLMM model for fecundity dataset"`), and click **Commit**.
+4. **Push:** Click the green **Push** arrow to send your commits to the private GitHub repository.
+
+> **Tip:** If you ever need a command-line step (for example, initializing a branch or running a Quarto command), use RStudio's **Terminal** tab inside the IDE rather than an external terminal app.
+
+---
+
+## 3. Rendering the Central Project Page (Work-in-Progress & Final)
+
+### Single-page Quarto setup
+Configure `_quarto.yml` so the project renders to a clean central HTML page (`index.qmd` at the project root) with collapsible code blocks:
+
+* Set `code-fold: true` and `code-tools: true` in `_quarto.yml` so readers see the prose, figures, and tables first while still being able to expand or inspect code.
+* Assemble the central project overview (`index.qmd`) so it presents:
+  * Project summary and metadata (`data/metadata/project_info.yml`)
+  * Links or embedded sections for each dataset-specific analysis (`03a_*`, `04a_*`, etc.)
+  * Key figures, tables, and draft **Methods** and **Results** prose (aligned with `manuscript/manuscript.qmd` and `docs/statistics_guide.qmd`).
+
+### Rendering in RStudio
+* Click **Render** in RStudio's editor toolbar (or run `quarto::quarto_render()` in the Console) to build the HTML output.
+* During active work in the **private** repo, you can render everything—including intermediate checks and exploratory outputs—to share progress with co-authors.
+
+---
+
+## 4. Publishing to a Separate Public Repository & GitHub Pages
+
+When a project is ready for public release (or a clean public snapshot), publish from a **new public GitHub repository** rather than making the raw-data working repository public.
+
+### What to include vs. exclude in the public repo
+* **Include:**
+  * Cleaned datasets in `data/processed/`
+  * Downstream analysis scripts (`03*`–`07*` dataset-specific `.qmd` files), central project page (`index.qmd`), `_quarto.yml`, `renv.lock`, and manuscript/prose files
+  * Generated `figures/`, `tables/`, and `results/` needed by the public report
+* **Do NOT include:**
+  * Raw data files in `data/raw/` (or any uncleaned source files, sensitive/identifying fields, or embargoed data)
+  * Raw import and data-cleaning scripts (`01_import.qmd`, `02_cleaning.qmd`) or any scripts that point to `data/raw/`
+  * Scratch/draft notes or local temporary files
+
+### Step-by-step public release in RStudio
+1. Create a **new public repository** on GitHub (e.g., `fecundity-aging-analysis-public`).
+2. Clone that **public** repository into a separate local folder via RStudio (**File** -> **New Project** -> **Version Control** -> **Git**).
+3. Copy only the **approved public files** (starting from `data/processed/` and downstream scripts/outputs) into the public project folder.
+4. **Pre-release check:** Search the public folder for references to `data/raw`, `01_import`, or `02_cleaning`, and verify no raw files or unintended large files are staged.
+5. Render the Quarto HTML output in RStudio, **Stage**, **Commit**, and **Push** to the public GitHub repository.
+6. On GitHub, open the public repository's **Settings** -> **Pages** and enable GitHub Pages from your configured branch/folder so the HTML report is live online.
