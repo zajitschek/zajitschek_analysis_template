@@ -1,6 +1,6 @@
 ---
-title: "04 Longitudinal GAM Analysis"
-author: "Zajitschek Lab Analysis Template"
+title: "06 Longitudinal GAM Analysis"
+author: "Zajitschek Lab"
 format:
   html:
     toc: true
