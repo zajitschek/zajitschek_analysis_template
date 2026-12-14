@@ -1,5 +1,6 @@
 ---
 title: "Manuscript text sections for Methods and Results"
+author: "Zajitschek Lab"
 bibliography: references.bib
 # Optional journal/citation style file:
 # csl: nature.csl
