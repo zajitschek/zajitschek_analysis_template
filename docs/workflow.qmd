@@ -133,9 +133,9 @@ Choose an analysis template that matches the question and data. Create a project
 | Analysis | Starting template | Current status |
 |---|---|---|
 | GLM, LMM, or GLMM | `scripts/04_lmm_glmm.qmd` | General workflow examples are present; adapt all variables and model structure. |
-| Survival analysis | `scripts/05_survival.qmd` | Placeholder; develop the notebook before using it. |
-| GAM or GAMM | `scripts/06_gam.qmd` | Placeholder; develop the notebook before using it. |
-| Meta-analysis | `scripts/07_meta_analysis.qmd` | Placeholder; develop the notebook before using it. |
+| Survival analysis | `scripts/05_survival.qmd` | Survival and parametric mortality models. |
+| GAM or GAMM | `scripts/06_gam.qmd` | General(ised) mixed additive models. |
+| Meta-analysis | `scripts/07_meta_analysis.qmd` | Meta-analysis. |
 
 For each model, document the scientific rationale, response and predictors, random-effects structure where relevant, diagnostics, model results, and interpretation. Save reproducible model objects and other outputs in `results/`.
 
