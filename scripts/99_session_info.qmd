@@ -1,2 +1,14 @@
+---
+title: "99 Session Info"
+author: "Zajitschek Lab"
+format:
+  html:
+    toc: true
+    code-fold: true
+execute:
+  warning: false
+  message: false
+---
+
 sessionInfo()
 renv::status()
