@@ -1,8 +1,13 @@
 ---
 title: "00 Project Setup"
 author: "Zajitschek Lab"
-format: html
-toc: true
+format:
+  html:
+    toc: true
+    code-fold: true
+execute:
+  warning: false
+  message: false
 ---
 
 ## Purpose
