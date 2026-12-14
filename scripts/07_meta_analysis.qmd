@@ -14,7 +14,7 @@ execute:
 
 # Purpose
 
-Use this notebook for a publication ready multilevel meta analysis and meta regression in `metafor` and `orchaRd`. It includes a configurable literature screening flow figure populated with counts of records found and filtered, multilevel random effects modelling (`rma.mv`), heterogeneity decomposition (`i2_ml`), publication bias checks and funnel plots, moderator testing, and orchard plots.
+Use this notebook for a publication ready multilevel meta analysis and meta regression in `metafor` and `orchaRd`. Moderator and publication bias formulas are written explicitly in Section 1 so interactions and predictors are clear.
 
 Keep this template unchanged. Create a project specific copy and document study specific inclusion criteria, effect size definitions, and moderator choices there.
 
@@ -25,27 +25,29 @@ Keep this template unchanged. Create a project specific copy and document study 
 
 data_file <- "meta_clean.csv"
 
-# Effect size and sampling variance columns
+# Effect size, sampling variance, and total sample size columns
 yi_var <- "yi"
 vi_var <- "vi"
 ni_var <- "n_total"
 
-# Random effects structure for rma.mv (study ID, effect ID, optional phylogeny or group ID)
+# Study and effect identifiers
 study_var <- "study_id"
 effect_var <- "effect_id"
-phylo_var <- NULL
-use_phylogeny <- FALSE
 
-# Optional categorical moderator for subgroup/meta regression and orchard plot
+# Explicit moderator formula for meta-regression and orchard plot (edit interactions directly)
+# Use ~ 1 for an intercept-only moderator specification, or ~ moderator_group - 1 for group means
+mod_formula <- ~ moderator_group - 1
 moderator_var <- "moderator_group"
 run_moderator <- TRUE
+
+# Explicit small-study / publication bias moderator formula using derived 'sei' (sqrt(vi))
+bias_formula <- ~ sei
 
 # Axis label for effect sizes in plots and tables
 effect_label <- "Effect size (yi)"
 orchard_transfm <- "none"
 
 # Literature search and screening counts for the flow figure
-# Set any count to NA if not yet recorded
 screening_counts <- list(
   records_identified = 1250L,
   duplicates_removed = 310L,
@@ -85,8 +87,6 @@ library(dplyr)
 
 ## 3. Literature search and screening flow figure
 
-This diagram displays the counts of records identified, screened, assessed at full text, and included in the synthesis. Update `screening_counts` in Section 1 with your exact screening numbers before rendering the final report.
-
 ```{r}
 #| label: screening-flow
 
@@ -94,7 +94,6 @@ fmt_n <- function(x) {
   if (is.null(x) || is.na(x)) "n = NA" else paste0("n = ", format(as.integer(x), big.mark = ","))
 }
 
-# Compute derived counts if left as NA where logically determined
 rec_id <- screening_counts$records_identified
 dup_rm <- screening_counts$duplicates_removed
 scr_n <- screening_counts$records_screened
@@ -211,6 +210,14 @@ if (!missing_data_action %in% c("stop", "complete_case")) {
   stop("missing_data_action must be 'stop' or 'complete_case'.", call. = FALSE)
 }
 
+mod_vars_needed <- if (isTRUE(run_moderator) && inherits(mod_formula, "formula")) {
+  all.vars(mod_formula)
+} else {
+  character(0)
+}
+
+bias_vars_needed <- setdiff(all.vars(bias_formula), "sei")
+
 needed_cols <- unique(
   c(
     yi_var,
@@ -218,8 +225,8 @@ needed_cols <- unique(
     study_var,
     effect_var,
     if (ni_var %in% names(dat)) ni_var else character(0),
-    if (isTRUE(use_phylogeny) && !is.null(phylo_var)) phylo_var else character(0),
-    if (isTRUE(run_moderator) && !is.null(moderator_var)) moderator_var else character(0)
+    mod_vars_needed,
+    bias_vars_needed
   )
 )
 
@@ -259,9 +266,12 @@ meta_dat <- if (missing_data_action == "complete_case") {
 
 meta_dat[[study_var]] <- factor(meta_dat[[study_var]])
 meta_dat[[effect_var]] <- factor(meta_dat[[effect_var]])
-if (isTRUE(run_moderator) && !is.null(moderator_var)) {
-  meta_dat[[moderator_var]] <- factor(meta_dat[[moderator_var]])
+for (mv in mod_vars_needed) {
+  if (is.character(meta_dat[[mv]])) {
+    meta_dat[[mv]] <- factor(meta_dat[[mv]])
+  }
 }
+meta_dat$sei <- sqrt(meta_dat[[vi_var]])
 meta_dat <- droplevels(meta_dat)
 
 if (!"obs_id" %in% names(meta_dat)) {
@@ -273,8 +283,6 @@ cat("Unique studies:", nlevels(meta_dat[[study_var]]), "\n")
 ```
 
 ## 5. Fit overall multilevel meta analytic model (`rma.mv`) and heterogeneity (`I2`)
-
-This model accounts for multiple effect sizes within studies (`study_var`) and residual effect level variance (`obs_id`), fitting by restricted maximum likelihood (`REML`). `orchaRd::i2_ml()` reports total and level specific I squared values.
 
 ```{r}
 #| label: fit-overall-model
@@ -302,13 +310,9 @@ print(orchaRd::i2_ml(mv_overall))
 
 ## 6. Moderator meta regression and orchard plot
 
-When `run_moderator <- TRUE`, this section fits a meta regression across levels of `moderator_var` (without an intercept so each group mean and confidence or prediction interval is directly estimated) and renders an orchard plot via `orchaRd::orchard_plot()`.
-
 ```{r}
 #| label: moderator-and-orchard
 #| eval: !expr isTRUE(run_moderator)
-
-mod_formula <- stats::as.formula(paste0("~ ", moderator_var, " - 1"))
 
 mv_mod <- metafor::rma.mv(
   yi = meta_dat[[yi_var]],
@@ -345,25 +349,20 @@ print(p_orchard)
 
 ## 7. Publication bias tests, funnel plot, and sensitivity checks
 
-In multilevel meta analyses (`rma.mv`), small study effects and funnel asymmetry are commonly tested by including precision or sampling variance (such as `sqrt(vi)` or `vi`, or `1/sqrt(n)`) as a moderator in `rma.mv()`, paired with a funnel plot. Because multilevel models can have complex dependence structures, this section runs both a multilevel precision meta regression and a study level univariate check (`metafor::rma()` with `regtest()`, `ranktest()`, and `trimfill()`) for diagnostic reference.
-
 ```{r}
 #| label: publication-bias
-
-meta_dat$sei <- sqrt(meta_dat[[vi_var]])
-meta_dat$inv_n <- if (ni_var %in% names(meta_dat)) 1 / meta_dat[[ni_var]] else NA_real_
 
 mv_egger <- metafor::rma.mv(
   yi = meta_dat[[yi_var]],
   V = meta_dat[[vi_var]],
-  mods = ~ sei,
+  mods = bias_formula,
   random = random_list,
   method = "REML",
   test = "t",
   data = meta_dat
 )
 
-cat("=== Multilevel precision meta regression (predictor = standard error) ===\n")
+cat("=== Multilevel precision meta regression ===\n")
 print(summary(mv_egger))
 
 metafor::funnel(
