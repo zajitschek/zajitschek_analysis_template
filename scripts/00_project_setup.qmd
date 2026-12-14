@@ -44,6 +44,7 @@ if (length(missing_dirs) == 0) {
 } else {
   message("Missing folders:\n", paste(missing_dirs, collapse = "\n"))
 }
+```
 
 ## Install renv
 
