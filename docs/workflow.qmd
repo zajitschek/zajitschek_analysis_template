@@ -39,7 +39,7 @@ On GitHub, open `zajitschek/zajitschek_analysis_template` and choose **Use this 
 Clone the new project repository using RStudio (**File → New Project → Version Control → Git**) or Git:
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/PROJECT_NAME.git
+git clone [https://github.com/YOUR_USERNAME/PROJECT_NAME.git](https://github.com/YOUR_USERNAME/PROJECT_NAME.git)
 ```
 
 Open the cloned project in RStudio.
@@ -132,12 +132,12 @@ Choose an analysis template that matches the question and data. Create a project
 
 | Analysis | Starting template | Current status |
 |---|---|---|
-| GLM, LMM, or GLMM | `scripts/04_lmm_glmm.qmd` | General workflow examples are present; adapt all variables and model structure. |
-| Survival analysis | `scripts/05_survival.qmd` | Survival and parametric mortality models. |
-| GAM or GAMM | `scripts/06_gam.qmd` | General(ised) mixed additive models. |
-| Meta-analysis | `scripts/07_meta_analysis.qmd` | Meta-analysis. |
+| GLM, LMM, or GLMM | `scripts/04_lmm_glmm.qmd` | Template implemented; adapt all variables, formulas, and model structure. |
+| Survival analysis | `scripts/05_survival.qmd` | Template implemented; adapt Cox/survival and optional mortality settings. |
+| GAM or GAMM | `scripts/06_gam.qmd` | Template implemented; adapt location/shape formulas, family, and smooths. |
+| Meta-analysis | `scripts/07_meta_analysis.qmd` | Template implemented; adapt effect sizes, moderators, and screening counts. |
 
-For each model, document the scientific rationale, response and predictors, random-effects structure where relevant, diagnostics, model results, and interpretation. Save reproducible model objects and other outputs in `results/`.
+For each model, document the scientific rationale, response and predictors, random-effects structure where relevant, diagnostics, model results, and interpretation. Save reproducible model objects and other outputs in `results/models/`, `results/figures/`, and `results/tables/`.
 
 Do not treat example model code or example results in a template as findings from the project.
 
@@ -149,12 +149,13 @@ Use:
 manuscript/manuscript.qmd
 ```
 
-to prepare project-specific manuscript text. Use the analyses to produce and document figures and tables in the appropriate project folders, such as:
+to prepare project-specific manuscript text (using `docs/statistics_guide.qmd` for standardized wording). Use the analyses to produce and document figures, tables, and rendered HTML reports in their dedicated folders:
 
 ```text
-figures/
-tables/
-results/
+results/figures/
+results/tables/
+results/models/
+results/reports/
 ```
 
 Keep the manuscript and outputs reproducible from the project notebooks.
@@ -171,7 +172,7 @@ Use branches and pull requests to make work reviewable:
 6. Open a pull request and request review.
 7. Merge after review, then update your local branch.
 
-Coordinate changes to shared data, metadata, and analysis notebooks with the team. The file `docs/collaboration.qmd` can be expanded with project-specific collaboration guidance.
+Coordinate changes to shared data, metadata, and analysis notebooks with the team. See `docs/collaboration.qmd` for full RStudio and two-repository publication guidance.
 
 ## 10. Render and publish selected materials
 
@@ -179,7 +180,7 @@ The analysis repository is the working and collaboration space; it is **not** th
 
 When results are approved for publication:
 
-1. Identify the specific reports, figures, tables, and supporting files that are safe to share.
+1. Identify the specific reports (`results/reports/`), figures (`results/figures/`), tables (`results/tables/`), cleaned data (`data/processed/`), and supporting scripts that are safe to share.
 2. Copy only those materials to the separate public repository.
 3. Add or update that repository’s own `index.qmd` and Quarto configuration.
 4. Render and publish the public repository using its chosen GitHub Pages workflow.
