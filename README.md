@@ -59,6 +59,8 @@ Examples:
 analysis-template/
 
 ├── README.md
+
+├── index.qmd
   
 ├── data/
   
@@ -107,8 +109,6 @@ analysis-template/
 │
   
 └── docs/
-  
-│     ├── index.qmd
       
 │     ├── workflow.qmd
       
