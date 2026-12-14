@@ -1,6 +1,6 @@
 ---
 title: "02 Data Cleaning"
-author: "Zajitschek Analysis Template"
+author: "Zajitschek Lab"
 format:
   html:
     toc: true
