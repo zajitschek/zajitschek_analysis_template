@@ -1,5 +1,6 @@
 ---
 title: "Statistics Guide: Methods & Results Wording"
+author: "Zajitschek Lab"
 format:
   html:
     toc: true
