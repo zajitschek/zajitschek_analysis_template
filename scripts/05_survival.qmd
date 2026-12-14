@@ -1,3 +1,17 @@
+---
+title: "05 Survival Analysis"
+author: "Zajitschek Lab"
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    code-fold: true
+    code-tools: true
+execute:
+  warning: false
+  message: false
+---
+
 # 1. Configure the analysis
 data_file <- "survival_clean.csv"
 
