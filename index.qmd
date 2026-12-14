@@ -17,7 +17,7 @@ Welcome to this project’s analysis workspace. This page is the project-specifi
 5. **Explore each cleaned dataset.** Copy `scripts/03_eda.qmd` for each dataset, then document the exploration and conclusions.
 6. **Fit and document models.** Use the relevant analysis template after EDA.
 7. **Prepare outputs.** Save analysis outputs in `results/`, and prepare manuscript text in `manuscript/manuscript.qmd`.
-8. **Collaborate.** Use Git branches and pull requests so changes can be reviewed and tracked.
+8. **Collaborate.** Use Git branches and pull requests so changes can be reviewed and tracked. See `docs/collaboration.qmd`.
 
 For the full instructions, see the [workflow guide](docs/workflow.qmd).
 
@@ -30,9 +30,9 @@ For the full instructions, see the [workflow guide](docs/workflow.qmd).
 | Cleaning | `scripts/02_cleaning.qmd` | Make a separate cleaning notebook for each dataset. |
 | Exploratory analysis | `scripts/03_eda.qmd` | Make a separate EDA notebook for each cleaned dataset. |
 | GLM, LMM, or GLMM | `scripts/04_lmm_glmm.qmd` | Adapt for the response, predictors, and random-effects structure. |
-| Survival analysis | `scripts/05_survival.qmd` | Use if relevant; this template still needs content. |
-| GAM | `scripts/06_gam.qmd` | Use if relevant; this template still needs content. |
-| Meta-analysis | `scripts/07_meta_analysis.qmd` | Use if relevant; this template still needs content. |
+| Survival analysis | `scripts/05_survival.qmd` | Use if relevant; adapt. |
+| GAM | `scripts/06_gam.qmd` | Use if relevant; adapt. |
+| Meta-analysis | `scripts/07_meta_analysis.qmd` | Use if relevant; adapt. |
 
 Keep reusable templates intact. Create project-specific copies—for example, `03a_eda_survival.qmd`—and do the analysis in those copies.
 
