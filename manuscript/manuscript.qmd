@@ -1,3 +1,10 @@
+---
+title: "Manuscript text sections for Methods and Results"
+bibliography: references.bib
+# Optional journal/citation style file:
+# csl: nature.csl
+---
+
 Data manipulation and plotting workflows use tidyverse [@Wickham2019tidyverse], janitor [@Firke2024janitor], patchwork [@Pedersen2025patchwork], and cowplot [@Wilke2025cowplot].
 
 Mixed models and inference use lme4 [@Bates2015lme4], lmerTest [@Kuznetsova2017lmerTest], glmmTMB [@Brooks2017glmmTMB], emmeans [@Lenth2026emmeans], marginaleffects [@ArelBundock2024marginaleffects], and DHARMa [@Hartig2026DHARMa].
@@ -5,3 +12,20 @@ Mixed models and inference use lme4 [@Bates2015lme4], lmerTest [@Kuznetsova2017l
 Survival models and trajectory smooths use survival [@TherneauGrambsch2000], coxme [@Therneau2024coxme], survminer [@Kassambara2026survminer], and gratia [@Simpson2024gratia].
 
 Meta analytic models and orchard plots use metafor [@Viechtbauer2010metafor] and orchaRd [@Nakagawa2023orchaRd].
+
+Generalised additive models and smooth diagnostics use mgcv [@Wood2017mgcv; @Wood2026mgcv] alongside gratia [@Simpson2024gratia].
+
+Model checks and marginal predictions use performance [@Ludecke2021performance] and ggeffects [@Ludecke2018ggeffects], while survival plots also support ggsurvfit [@Sjoberg2026ggsurvfit].
+
+Data summaries, missing data checks, exploratory plot matrices, and project file paths use skimr [@Waring2026skimr], naniar [@Tierney2023naniar], GGally [@Schloerke2025GGally]
+
+## References
+
+::: {#refs}
+:::
+
+## Referencing information
+
+In-text citation formatting: [@Wickham2019tidyverse] becomes a parenthetical citation (such as (Wickham et al., 2019) in author-date styles), while @Wickham2019tidyverse without brackets produces a narrative citation (such as Wickham et al. (2019)).
+
+Reference list generation: Every cited key is added to the bibliography. By default, Quarto places the generated reference list at the very end of the document, or inside a ::: {#refs} ::: block if you want a specific heading or placement (for example, before appendices)
