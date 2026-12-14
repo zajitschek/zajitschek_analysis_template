@@ -88,7 +88,9 @@ analysis-template/
   
 │      ├── 06_gam.qmd
   
-│      └── 07_meta_analysis.qmd
+│      ├── 07_meta_analysis.qmd
+
+|      └── _setup.R
   
 │
   
