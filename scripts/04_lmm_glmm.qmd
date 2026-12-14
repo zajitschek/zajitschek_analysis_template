@@ -1,6 +1,6 @@
 ---
 title: "04 Linear and Generalized Models"
-author: "Zajitschek Lab Analysis Template"
+author: "Zajitschek Lab"
 format:
   html:
     toc: true
