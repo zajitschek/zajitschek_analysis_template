@@ -5,6 +5,7 @@ format:
   html:
     toc: true
     code-fold: true
+    code-tools: true
 execute:
   warning: false
   message: false
@@ -12,18 +13,20 @@ execute:
 
 ## Purpose
 
-Run this document when opening the project for the first time only.
+Run this document when opening the project for the first time (or after updating `renv.lock`).
 
 This document:
 
 - checks folder structure
-- installs missing packages
-- restores the renv environment
-- verifies that the project works
+- installs `renv` if missing
+- restores the `renv` environment
+- verifies that the project setup and session environment work
 
 ## Check folders
 
 ```{r}
+#| label: check-folders
+
 required_dirs <- c(
   "data/raw",
   "data/processed",
@@ -49,13 +52,18 @@ if (length(missing_dirs) == 0) {
 ## Install renv
 
 ```{r}
+#| label: install-renv
+
 if (!requireNamespace("renv", quietly = TRUE)) {
   install.packages("renv")
 }
 ```
+
 ## Restore package versions
 
 ```{r}
+#| label: restore-renv
+
 if (file.exists("renv.lock")) {
   renv::restore(prompt = FALSE)
 }
@@ -64,6 +72,8 @@ if (file.exists("renv.lock")) {
 ## Test project setup
 
 ```{r}
+#| label: test-setup
+
 source(here::here("scripts", "_setup.R"))
 
 sessionInfo()
