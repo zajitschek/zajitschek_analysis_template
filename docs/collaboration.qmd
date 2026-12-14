@@ -1,5 +1,6 @@
 ---
 title: "Collaboration & Publication Workflow"
+author: "Zajitschek Lab"
 format:
   html:
     toc: true
