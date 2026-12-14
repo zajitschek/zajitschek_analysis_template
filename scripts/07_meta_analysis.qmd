@@ -1,6 +1,6 @@
 ---
-title: "06 Meta Analysis"
-author: "Zajitschek Lab Analysis Template"
+title: "07 Meta Analysis"
+author: "Zajitschek Lab"
 format:
   html:
     toc: true
