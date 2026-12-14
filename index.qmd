@@ -1,5 +1,6 @@
 ---
 title: "Project Name"
+author: "Zajitschek Lab"
 subtitle: "Analysis workspace"
 ---
 
