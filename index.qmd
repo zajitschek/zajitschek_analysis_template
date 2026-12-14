@@ -16,7 +16,7 @@ Welcome to this project’s analysis workspace. This page is the project-specifi
 4. **Clean each dataset.** Make a dataset-specific copy of `scripts/02_cleaning.qmd`. Save cleaned data in `data/processed/`.
 5. **Explore each cleaned dataset.** Copy `scripts/03_eda.qmd` for each dataset, then document the exploration and conclusions.
 6. **Fit and document models.** Use the relevant analysis template after EDA.
-7. **Prepare outputs.** Save analysis outputs in `results/`, and prepare manuscript text in `manuscript/manuscript.qmd`.
+7. **Prepare outputs.** Save analysis artifacts in `results/` (`models/`, `figures/`, `tables/`) and rendered reports in `results/reports/`, and prepare manuscript text in `manuscript/manuscript.qmd`.
 8. **Collaborate.** Use Git branches and pull requests so changes can be reviewed and tracked. See `docs/collaboration.qmd`.
 
 For the full instructions, see the [workflow guide](docs/workflow.qmd).
@@ -45,8 +45,9 @@ Update both as the project changes, and make sure the planned analyses match the
 ## Project outputs
 
 - **Processed data:** `data/processed/`
-- **Models and analysis results:** `results/`
-- **Figures and tables:** `figures/`, `tables/`, and `results/`
+- **Models and specifications:** `results/models/`
+- **Figures and tables:** `results/figures/` and `results/tables/`
+- **Rendered Quarto reports:** `results/reports/` (configured via `output-dir` in `_quarto.yml`)
 - **Manuscript:** `manuscript/manuscript.qmd`
 
 Keep outputs reproducible from the project notebooks, and record important decisions in the relevant notebook.
