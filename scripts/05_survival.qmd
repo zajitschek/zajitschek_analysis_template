@@ -1,5 +1,5 @@
 ---
-title: "05 Survival Analysis"
+title: "05 Survival & Mortality Analysis"
 author: "Zajitschek Lab"
 format:
   html:
@@ -12,7 +12,17 @@ execute:
   message: false
 ---
 
-# 1. Configure the analysis
+## Purpose
+
+Use this notebook for time-to-event and survival analyses—Kaplan–Meier curves, Cox proportional hazards (`survival::coxph` or `coxme::coxme`), proportional hazards diagnostics, and optional parametric mortality models (Gompertz, Gompertz–Makeham, Logistic, Logistic–Makeham).
+
+Keep this template unchanged. Create a project-specific copy (e.g., `05a_survival_lifespan.qmd`) and document study-specific decisions and results there.
+
+## 1. Configure the analysis
+
+```{r}
+#| label: configure
+
 data_file <- "survival_clean.csv"
 
 # Choose: "coxme" or "coxph"
@@ -24,7 +34,7 @@ model_formula <- survival::Surv(time_days, status) ~
   sex * diet_c * sleep +
   (1 | vial)
 
-# Example: Cox model with vial level cluster robust standard errors.
+# Example: Cox model with vial-level cluster-robust standard errors.
 # Use this instead of the coxme formula if that is the planned approach:
 #
 # model_type <- "coxph"
@@ -32,11 +42,11 @@ model_formula <- survival::Surv(time_days, status) ~
 #   sex * diet_c * sleep +
 #   survival::cluster(vial)
 
-# Descriptive Kaplan Meier grouping formula.
-# Change the right hand side to match the groups to display.
+# Descriptive Kaplan-Meier grouping formula.
+# Change the right-hand side to match the groups to display.
 km_formula <- survival::Surv(time_days, status) ~ sleep
 
-# Set to "stop" by default. Choose complete case analysis only if justified.
+# Set to "stop" by default. Choose complete-case analysis only if justified.
 missing_data_action <- "stop"
 
 # Optional parametric mortality pipeline (Gompertz, GM, Logistic, LM)
@@ -44,8 +54,13 @@ run_parametric_mortality <- FALSE
 mort_group_vars <- c("diet_c", "sleep")
 
 set.seed(686)
+```
 
-# 2. Load project setup and data
+## 2. Load project setup and data
+
+```{r}
+#| label: load-data
+
 source(here::here("scripts", "_setup.R"))
 
 data_path <- here::here("data", "processed", data_file)
@@ -76,8 +91,13 @@ print(model_formula)
 
 cat("\nKaplan-Meier formula:\n")
 print(km_formula)
+```
 
-# 3. Validate event coding, times, and formula variables
+## 3. Validate event coding, times, and formula variables
+
+```{r}
+#| label: validate-data
+
 if (!model_type %in% c("coxme", "coxph")) {
   stop("model_type must be 'coxme' or 'coxph'.", call. = FALSE)
 }
@@ -139,8 +159,13 @@ print(table(dat[[status_var]], useNA = "ifany"))
 
 cat("\nSurvival-time summary:\n")
 print(summary(dat[[time_var]]))
+```
 
-# 4. Handle missing values explicitly
+## 4. Handle missing values explicitly
+
+```{r}
+#| label: missing-data
+
 if (!missing_data_action %in% c("stop", "complete_case")) {
   stop(
     "missing_data_action must be 'stop' or 'complete_case'.",
@@ -182,8 +207,13 @@ model_data <- droplevels(model_data)
 cat("Rows used for analysis:", nrow(model_data), "\n")
 cat("Events:", sum(model_data[[status_var]] == 1), "\n")
 cat("Censored:", sum(model_data[[status_var]] == 0), "\n")
+```
 
-# 5. Summarize the study design
+## 5. Summarize the study design
+
+```{r}
+#| label: study-design
+
 cat("Event/censoring counts:\n")
 print(table(model_data[[status_var]], useNA = "ifany"))
 
@@ -207,8 +237,13 @@ if (length(group_vars) > 0) {
       )
   )
 }
+```
 
-# 6. Kaplan Meier curves
+## 6. Kaplan-Meier curves
+
+```{r}
+#| label: kaplan-meier
+
 km_fit <- survival::survfit(
   formula = km_formula,
   data = model_data
@@ -225,8 +260,13 @@ km_plot <- survminer::ggsurvplot(
 )
 
 print(km_plot)
+```
 
-# 7. Fit the Cox model
+## 7. Fit the Cox model
+
+```{r}
+#| label: fit-cox
+
 if (model_type == "coxme") {
   random_terms <- lme4::findbars(model_formula)
 
@@ -257,14 +297,24 @@ print(stats::formula(model))
 
 cat("\nModel summary:\n")
 print(summary(model))
+```
 
-# 8. Check proportional hazards and model fit
+## 8. Check proportional hazards and model fit
+
+```{r}
+#| label: ph-diagnostics
+
 ph_test <- survival::cox.zph(model)
 
 print(ph_test)
 plot(ph_test)
+```
 
-# 9. Estimate and report effects
+## 9. Estimate and report effects
+
+```{r}
+#| label: effect-estimates
+
 if (model_type == "coxph") {
   print(summary(model)$conf.int)
 } else {
@@ -286,248 +336,253 @@ if (model_type == "coxph") {
 
   print(hr_table, row.names = FALSE)
 }
+```
 
-# 10. Optional parametric mortality pipeline (Gompertz, GM, Logistic, LM)
-# Parameter notes:
-# - 'a' is the hazard intercept at time t = 0 (not at a shifted age or rescaled time unit).
-#   Keep time units consistent (such as days post-eclosion) when comparing across datasets.
-# - Standard errors on the natural parameter scale are computed via the delta method from the
-#   log-scale optim Hessian: SE(exp(theta)) = exp(theta) * SE(theta).
-# - Overparameterized models (for example, Logistic-Makeham when deceleration or Makeham baseline
-#   is near zero) can produce singular Hessians or large SEs; check fit$convergence == 0 and AIC.
-if (isTRUE(run_parametric_mortality)) {
-  fit_param_mort <- function(time, status, group,
-                             model_fam = c("G", "GM", "L", "LM"),
-                             shared_a = FALSE,
-                             shared_b = FALSE,
-                             shared_c = FALSE,
-                             shared_s = FALSE) {
-    model_fam <- match.arg(model_fam)
-    grp <- factor(group)
-    g_idx <- as.integer(grp)
-    n_g <- nlevels(grp)
+## 10. Optional parametric mortality pipeline (Gompertz, GM, Logistic, LM)
 
-    n_a <- if (shared_a) 1L else n_g
-    n_b <- if (shared_b) 1L else n_g
-    n_c <- if (model_fam %in% c("GM", "LM")) (if (shared_c) 1L else n_g) else 0L
-    n_s <- if (model_fam %in% c("L", "LM")) (if (shared_s) 1L else n_g) else 0L
+Parameter notes:
 
-    idx_a <- if (shared_a) rep(1L, length(time)) else g_idx
-    idx_b <- if (shared_b) rep(1L, length(time)) else g_idx
-    idx_c <- if (shared_c) rep(1L, length(time)) else g_idx
-    idx_s <- if (shared_s) rep(1L, length(time)) else g_idx
+* `a` is the hazard intercept at time `t = 0` (not at a shifted age or rescaled time unit). Keep time units consistent (such as days post-eclosion) when comparing across datasets.
+* Standard errors on the natural parameter scale are computed via the delta method from the log-scale `optim` Hessian: `SE(exp(theta)) = exp(theta) * SE(theta)`.
+* Overparameterized models (for example, Logistic–Makeham when deceleration or Makeham baseline is near zero) can produce singular Hessians or large SEs; check `fit$convergence == 0` and AIC.
 
-    nll <- function(par) {
-      pos <- 0L
-      a_vec <- exp(par[pos + seq_len(n_a)]); pos <- pos + n_a
-      b_vec <- exp(par[pos + seq_len(n_b)]); pos <- pos + n_b
+```{r}
+#| label: parametric-mortality
+#| eval: !expr isTRUE(run_parametric_mortality)
 
-      c_vec <- if (n_c > 0L) {
-        val <- exp(par[pos + seq_len(n_c)]); pos <- pos + n_c
-        val
-      } else {
-        0
-      }
+fit_param_mort <- function(time, status, group,
+                           model_fam = c("G", "GM", "L", "LM"),
+                           shared_a = FALSE,
+                           shared_b = FALSE,
+                           shared_c = FALSE,
+                           shared_s = FALSE) {
+  model_fam <- match.arg(model_fam)
+  grp <- factor(group)
+  g_idx <- as.integer(grp)
+  n_g <- nlevels(grp)
 
-      s_vec <- if (n_s > 0L) {
-        val <- exp(par[pos + seq_len(n_s)])
-        val
-      } else {
-        0
-      }
+  n_a <- if (shared_a) 1L else n_g
+  n_b <- if (shared_b) 1L else n_g
+  n_c <- if (model_fam %in% c("GM", "LM")) (if (shared_c) 1L else n_g) else 0L
+  n_s <- if (model_fam %in% c("L", "LM")) (if (shared_s) 1L else n_g) else 0L
 
-      ai <- a_vec[idx_a]
-      bi <- b_vec[idx_b]
-      ci <- if (n_c > 0L) c_vec[idx_c] else rep(0, length(time))
-      si <- if (n_s > 0L) s_vec[idx_s] else rep(0, length(time))
+  idx_a <- if (shared_a) rep(1L, length(time)) else g_idx
+  idx_b <- if (shared_b) rep(1L, length(time)) else g_idx
+  idx_c <- if (shared_c) rep(1L, length(time)) else g_idx
+  idx_s <- if (shared_s) rep(1L, length(time)) else g_idx
 
-      ebt <- exp(bi * time)
-
-      if (model_fam %in% c("G", "GM")) {
-        haz <- ci + ai * ebt
-        cum_haz <- ci * time + (ai / bi) * (ebt - 1)
-      } else {
-        denom <- 1 + (ai * si / bi) * (ebt - 1)
-        haz <- ci + (ai * ebt) / denom
-        cum_haz <- ci * time + (1 / si) * log(denom)
-      }
-
-      if (any(!is.finite(haz)) || any(haz <= 0) || any(!is.finite(cum_haz))) {
-        return(1e12)
-      }
-
-      -sum(status * log(haz) - cum_haz)
-    }
-
-    start_par <- c(
-      rep(log(0.005), n_a),
-      rep(log(0.08), n_b),
-      if (n_c > 0L) rep(log(0.001), n_c),
-      if (n_s > 0L) rep(log(0.1), n_s)
-    )
-
-    opt <- stats::optim(
-      par = start_par,
-      fn = nll,
-      method = "BFGS",
-      hessian = TRUE,
-      control = list(maxit = 3000)
-    )
-
-    k <- length(start_par)
-    ll <- -opt$value
-    aic <- 2 * k - 2 * ll
-
-    list(
-      model_fam = model_fam,
-      levels = levels(grp),
-      par = opt$par,
-      hessian = opt$hessian,
-      logLik = ll,
-      k = k,
-      AIC = aic,
-      convergence = opt$convergence
-    )
-  }
-
-  extract_param_estimates <- function(fit) {
-    fam <- fit$model_fam
-    grp_lvls <- fit$levels
-    n_g <- length(grp_lvls)
-    par_log <- fit$par
-
-    # Approximate log-scale covariance from the negative log-likelihood Hessian;
-    # handle singular Hessians gracefully if a model is overparameterized.
-    cov_log <- tryCatch(
-      solve(fit$hessian),
-      error = function(e) matrix(NA_real_, nrow = length(par_log), ncol = length(par_log))
-    )
-    se_log <- sqrt(pmax(0, diag(cov_log)))
-
-    rows <- list()
+  nll <- function(par) {
     pos <- 0L
+    a_vec <- exp(par[pos + seq_len(n_a)]); pos <- pos + n_a
+    b_vec <- exp(par[pos + seq_len(n_b)]); pos <- pos + n_b
 
-    add_block <- function(param_name) {
-      idx <- pos + seq_len(n_g)
-      pos <<- pos + n_g
-      est_nat <- exp(par_log[idx])
-      # Delta method for g(theta) = exp(theta): SE(exp(theta)) = exp(theta) * SE(theta)
-      se_nat <- est_nat * se_log[idx]
-      data.frame(
-        model = fam,
-        parameter = param_name,
-        group = grp_lvls,
-        estimate = round(est_nat, 6),
-        se = round(se_nat, 6),
-        log_estimate = round(par_log[idx], 4),
-        log_se = round(se_log[idx], 4),
-        stringsAsFactors = FALSE
-      )
+    c_vec <- if (n_c > 0L) {
+      val <- exp(par[pos + seq_len(n_c)]); pos <- pos + n_c
+      val
+    } else {
+      0
     }
 
-    rows[[length(rows) + 1L]] <- add_block("a (initial mortality at t = 0)")
-    rows[[length(rows) + 1L]] <- add_block("b (senescence rate)")
-
-    if (fam %in% c("GM", "LM")) {
-      rows[[length(rows) + 1L]] <- add_block("c (Makeham baseline)")
-    }
-    if (fam %in% c("L", "LM")) {
-      rows[[length(rows) + 1L]] <- add_block("s (deceleration)")
+    s_vec <- if (n_s > 0L) {
+      val <- exp(par[pos + seq_len(n_s)])
+      val
+    } else {
+      0
     }
 
-    do.call(rbind, rows)
+    ai <- a_vec[idx_a]
+    bi <- b_vec[idx_b]
+    ci <- if (n_c > 0L) c_vec[idx_c] else rep(0, length(time))
+    si <- if (n_s > 0L) s_vec[idx_s] else rep(0, length(time))
+
+    ebt <- exp(bi * time)
+
+    if (model_fam %in% c("G", "GM")) {
+      haz <- ci + ai * ebt
+      cum_haz <- ci * time + (ai / bi) * (ebt - 1)
+    } else {
+      denom <- 1 + (ai * si / bi) * (ebt - 1)
+      haz <- ci + (ai * ebt) / denom
+      cum_haz <- ci * time + (1 / si) * log(denom)
+    }
+
+    if (any(!is.finite(haz)) || any(haz <= 0) || any(!is.finite(cum_haz))) {
+      return(1e12)
+    }
+
+    -sum(status * log(haz) - cum_haz)
   }
 
-  mort_group <- interaction(
-    model_data[, mort_group_vars, drop = FALSE],
-    drop = TRUE,
-    sep = " : "
+  start_par <- c(
+    rep(log(0.005), n_a),
+    rep(log(0.08), n_b),
+    if (n_c > 0L) rep(log(0.001), n_c),
+    if (n_s > 0L) rep(log(0.1), n_s)
   )
 
-  fams <- c("G", "GM", "L", "LM")
-  fam_names <- c(
-    G = "Gompertz",
-    GM = "Gompertz-Makeham",
-    L = "Logistic",
-    LM = "Logistic-Makeham"
+  opt <- stats::optim(
+    par = start_par,
+    fn = nll,
+    method = "BFGS",
+    hessian = TRUE,
+    control = list(maxit = 3000)
   )
 
-  fits_by_fam <- stats::setNames(
-    lapply(fams, function(f) {
-      fit_param_mort(
-        time = model_data[[time_var]],
-        status = model_data[[status_var]],
-        group = mort_group,
-        model_fam = f
-      )
-    }),
-    fams
-  )
+  k <- length(start_par)
+  ll <- -opt$value
+  aic <- 2 * k - 2 * ll
 
-  comp_df <- do.call(rbind, lapply(fams, function(f) {
-    x <- fits_by_fam[[f]]
+  list(
+    model_fam = model_fam,
+    levels = levels(grp),
+    par = opt$par,
+    hessian = opt$hessian,
+    logLik = ll,
+    k = k,
+    AIC = aic,
+    convergence = opt$convergence
+  )
+}
+
+extract_param_estimates <- function(fit) {
+  fam <- fit$model_fam
+  grp_lvls <- fit$levels
+  n_g <- length(grp_lvls)
+  par_log <- fit$par
+
+  cov_log <- tryCatch(
+    solve(fit$hessian),
+    error = function(e) matrix(NA_real_, nrow = length(par_log), ncol = length(par_log))
+  )
+  se_log <- sqrt(pmax(0, diag(cov_log)))
+
+  rows <- list()
+  pos <- 0L
+
+  add_block <- function(param_name) {
+    idx <- pos + seq_len(n_g)
+    pos <<- pos + n_g
+    est_nat <- exp(par_log[idx])
+    se_nat <- est_nat * se_log[idx]
     data.frame(
-      family = fam_names[[f]],
-      code = f,
-      k = x$k,
-      logLik = round(x$logLik, 2),
-      AIC = round(x$AIC, 2),
-      convergence = x$convergence,
+      model = fam,
+      parameter = param_name,
+      group = grp_lvls,
+      estimate = round(est_nat, 6),
+      se = round(se_nat, 6),
+      log_estimate = round(par_log[idx], 4),
+      log_se = round(se_log[idx], 4),
+      stringsAsFactors = FALSE
+    )
+  }
+
+  rows[[length(rows) + 1L]] <- add_block("a (initial mortality at t = 0)")
+  rows[[length(rows) + 1L]] <- add_block("b (senescence rate)")
+
+  if (fam %in% c("GM", "LM")) {
+    rows[[length(rows) + 1L]] <- add_block("c (Makeham baseline)")
+  }
+  if (fam %in% c("L", "LM")) {
+    rows[[length(rows) + 1L]] <- add_block("s (deceleration)")
+  }
+
+  do.call(rbind, rows)
+}
+
+mort_group <- interaction(
+  model_data[, mort_group_vars, drop = FALSE],
+  drop = TRUE,
+  sep = " : "
+)
+
+fams <- c("G", "GM", "L", "LM")
+fam_names <- c(
+  G = "Gompertz",
+  GM = "Gompertz-Makeham",
+  L = "Logistic",
+  LM = "Logistic-Makeham"
+)
+
+fits_by_fam <- stats::setNames(
+  lapply(fams, function(f) {
+    fit_param_mort(
+      time = model_data[[time_var]],
+      status = model_data[[status_var]],
+      group = mort_group,
+      model_fam = f
+    )
+  }),
+  fams
+)
+
+comp_df <- do.call(rbind, lapply(fams, function(f) {
+  x <- fits_by_fam[[f]]
+  data.frame(
+    family = fam_names[[f]],
+    code = f,
+    k = x$k,
+    logLik = round(x$logLik, 2),
+    AIC = round(x$AIC, 2),
+    convergence = x$convergence,
+    stringsAsFactors = FALSE
+  )
+}))
+comp_df$delta_AIC <- round(comp_df$AIC - min(comp_df$AIC), 2)
+comp_df <- comp_df[order(comp_df$AIC), ]
+
+cat("Mortality model comparison across groups:\n")
+print(comp_df, row.names = FALSE)
+
+param_estimates_all <- do.call(
+  rbind,
+  lapply(fams, function(f) extract_param_estimates(fits_by_fam[[f]]))
+)
+
+cat("\nEstimated group parameters and standard errors across all mortality models:\n")
+print(param_estimates_all, row.names = FALSE)
+
+best_fam <- comp_df$code[[1]]
+full_fit <- fits_by_fam[[best_fam]]
+n_grp <- nlevels(mort_group)
+
+if (n_grp > 1L) {
+  param_tests <- list(
+    a = fit_param_mort(model_data[[time_var]], model_data[[status_var]], mort_group, best_fam, shared_a = TRUE),
+    b = fit_param_mort(model_data[[time_var]], model_data[[status_var]], mort_group, best_fam, shared_b = TRUE)
+  )
+  if (best_fam %in% c("GM", "LM")) {
+    param_tests$c <- fit_param_mort(model_data[[time_var]], model_data[[status_var]], mort_group, best_fam, shared_c = TRUE)
+  }
+  if (best_fam %in% c("L", "LM")) {
+    param_tests$s <- fit_param_mort(model_data[[time_var]], model_data[[status_var]], mort_group, best_fam, shared_s = TRUE)
+  }
+
+  lrt_df <- do.call(rbind, lapply(names(param_tests), function(p_nm) {
+    red_fit <- param_tests[[p_nm]]
+    lr_stat <- max(0, 2 * (full_fit$logLik - red_fit$logLik))
+    df_diff <- full_fit$k - red_fit$k
+    p_val <- stats::pchisq(lr_stat, df = df_diff, lower.tail = FALSE)
+    data.frame(
+      constrained_parameter = p_nm,
+      full_logLik = round(full_fit$logLik, 2),
+      constrained_logLik = round(red_fit$logLik, 2),
+      chisq = round(lr_stat, 3),
+      df = df_diff,
+      p_value = signif(p_val, 4),
       stringsAsFactors = FALSE
     )
   }))
-  comp_df$delta_AIC <- round(comp_df$AIC - min(comp_df$AIC), 2)
-  comp_df <- comp_df[order(comp_df$AIC), ]
 
-  cat("Mortality model comparison across groups:\n")
-  print(comp_df, row.names = FALSE)
-
-  param_estimates_all <- do.call(
-    rbind,
-    lapply(fams, function(f) extract_param_estimates(fits_by_fam[[f]]))
-  )
-
-  cat("\nEstimated group parameters and standard errors across all mortality models:\n")
-  print(param_estimates_all, row.names = FALSE)
-
-  best_fam <- comp_df$code[[1]]
-  full_fit <- fits_by_fam[[best_fam]]
-  n_grp <- nlevels(mort_group)
-
-  if (n_grp > 1L) {
-    param_tests <- list(
-      a = fit_param_mort(model_data[[time_var]], model_data[[status_var]], mort_group, best_fam, shared_a = TRUE),
-      b = fit_param_mort(model_data[[time_var]], model_data[[status_var]], mort_group, best_fam, shared_b = TRUE)
-    )
-    if (best_fam %in% c("GM", "LM")) {
-      param_tests$c <- fit_param_mort(model_data[[time_var]], model_data[[status_var]], mort_group, best_fam, shared_c = TRUE)
-    }
-    if (best_fam %in% c("L", "LM")) {
-      param_tests$s <- fit_param_mort(model_data[[time_var]], model_data[[status_var]], mort_group, best_fam, shared_s = TRUE)
-    }
-
-    lrt_df <- do.call(rbind, lapply(names(param_tests), function(p_nm) {
-      red_fit <- param_tests[[p_nm]]
-      lr_stat <- max(0, 2 * (full_fit$logLik - red_fit$logLik))
-      df_diff <- full_fit$k - red_fit$k
-      p_val <- stats::pchisq(lr_stat, df = df_diff, lower.tail = FALSE)
-      data.frame(
-        constrained_parameter = p_nm,
-        full_logLik = round(full_fit$logLik, 2),
-        constrained_logLik = round(red_fit$logLik, 2),
-        chisq = round(lr_stat, 3),
-        df = df_diff,
-        p_value = signif(p_val, 4),
-        stringsAsFactors = FALSE
-      )
-    }))
-
-    cat("\nLikelihood-ratio tests for group differences in parameters under best family (", fam_names[[best_fam]], "):\n", sep = "")
-    print(lrt_df, row.names = FALSE)
-  }
+  cat("\nLikelihood-ratio tests for group differences in parameters under best family (", fam_names[[best_fam]], "):\n", sep = "")
+  print(lrt_df, row.names = FALSE)
 }
+```
 
-# 11. Save outputs
+## 11. Save outputs
+
+```{r}
+#| label: save-outputs
+
 results_dir <- here::here("results")
 models_dir <- here::here("results", "models")
 figures_dir <- here::here("results", "figures")
@@ -601,6 +656,12 @@ cat(
   file.path("results", "figures", paste0(dataset_label, "_kaplan_meier.png")),
   "\n"
 )
+```
 
-# 12. Reproducibility record
+## 12. Reproducibility record
+
+```{r}
+#| label: session-info
+
 sessionInfo()
+```
