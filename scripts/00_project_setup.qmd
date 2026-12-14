@@ -1,5 +1,6 @@
 ---
 title: "00 Project Setup"
+author: "Zajitschek Lab"
 format: html
 toc: true
 ---
