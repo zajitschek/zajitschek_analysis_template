@@ -1,60 +1,120 @@
 ---
-title: "Project Name"
+title: "Project Overview & Integrated Report"
 author: "Zajitschek Lab"
-subtitle: "Analysis workspace"
+subtitle: "Central analysis, figures, tables, and manuscript text"
+bibliography: manuscript/references.bib
 ---
 
-Welcome to this project’s analysis workspace. This page is the project-specific starting point for the team. Update the project name and links as the analysis develops.
+```{r}
+#| label: setup-overview
+#| include: false
 
-> **Data and privacy:** Keep raw data in this analysis repository. Publish only reviewed reports, figures, and tables that are appropriate for the separate public repository.
+source(here::here("scripts", "_setup.R"))
 
-## Start here
+info_path <- here::here("data", "metadata", "project_info.yml")
+dict_path <- here::here("data", "metadata", "data_dictionary.csv")
 
-1. **Set up the project details.** Complete `data/metadata/project_info.yml` and `data/metadata/data_dictionary.csv`.
-2. **Prepare the environment.** Open and run `scripts/00_project_setup.qmd`.
-3. **Add and import raw data.** Put project data in `data/raw/`, then adapt `scripts/01_import.qmd`.
-4. **Clean each dataset.** Make a dataset-specific copy of `scripts/02_cleaning.qmd`. Save cleaned data in `data/processed/`.
-5. **Explore each cleaned dataset.** Copy `scripts/03_eda.qmd` for each dataset, then document the exploration and conclusions.
-6. **Fit and document models.** Use the relevant analysis template after EDA.
-7. **Prepare outputs.** Save analysis artifacts in `results/` (`models/`, `figures/`, `tables/`) and rendered reports in `results/reports/`, and prepare manuscript text in `manuscript/manuscript.qmd`.
-8. **Collaborate.** Use Git branches and pull requests so changes can be reviewed and tracked. See `docs/collaboration.qmd`.
+proj <- if (file.exists(info_path)) yaml::read_yaml(info_path) else list()
+dict <- if (file.exists(dict_path)) readr::read_csv(dict_path, show_col_types = FALSE) else NULL
+```
 
-For the full instructions, see the [workflow guide](docs/workflow.qmd).
+## 1. Project Summary & Scope
 
-## Analysis workflow
+* **Project:** `r proj$project_name %||% "[Set project_name in data/metadata/project_info.yml]"`
+* **Lead analyst:** `r proj$lead_analyst %||% "[Lead analyst]"` | **PI:** `r proj$principal_investigator %||% "[PI name]"`
+* **Study system / organism:** `r proj$species %||% "[Species]"`
+* **Summary:** `r proj$description %||% "Add project description in data/metadata/project_info.yml."`
 
-| Stage | Starting file | Project-specific use |
-|---|---|---|
-| Setup | `scripts/00_project_setup.qmd` | Run once after creating the project and restoring its R environment. |
-| Import | `scripts/01_import.qmd` | Adapt for each raw dataset; keep the imported copy unchanged by cleaning. |
-| Cleaning | `scripts/02_cleaning.qmd` | Make a separate cleaning notebook for each dataset. |
-| Exploratory analysis | `scripts/03_eda.qmd` | Make a separate EDA notebook for each cleaned dataset. |
-| GLM, LMM, or GLMM | `scripts/04_lmm_glmm.qmd` | Adapt for the response, predictors, and random-effects structure. |
-| Survival analysis | `scripts/05_survival.qmd` | Use if relevant; adapt. |
-| GAM | `scripts/06_gam.qmd` | Use if relevant; adapt. |
-| Meta-analysis | `scripts/07_meta_analysis.qmd` | Use if relevant; adapt. |
+> **Repository & publication scope:** During active collaboration in the **private** repository, this page can summarize exploratory findings, cleaning notes, and work-in-progress analyses. When preparing the separate **public** repository for GitHub Pages, ensure all included sections, figures, and tables start from cleaned data (`data/processed/`) and omit raw data and raw-cleaning scripts.
 
-Keep reusable templates intact. Create project-specific copies—for example, `03a_eda_survival.qmd`—and do the analysis in those copies.
+---
 
-## Project configuration
+## 2. Datasets & Analysis Index
 
-The project metadata and dataset registry are in `data/metadata/project_info.yml`. The data dictionary at `data/metadata/data_dictionary.csv` should describe every dataset variable used in the analysis.
+Use this table to map each dataset in `data/metadata/project_info.yml` to its dataset-specific EDA and modeling notebooks (`03a_*`, `04a_*`, `05_*`, `06_*`, `07_*`)[cite: 1, 2]:
 
-Update both as the project changes, and make sure the planned analyses match the final questions and data.
+| Dataset | Response / Metric | Model Workflow | Dataset-Specific Script(s) | Status |
+|---|---|---|---|---|
+| Survival / lifespan | `lifespan` / `status` | Survival (`05_survival.qmd`) | `scripts/05a_survival_*.qmd` | `[Draft / Complete]` |
+| Fecundity | `offspring_number` | GLM / LMM / GLMM (`04_lmm_glmm.qmd`) | `scripts/04a_glmm_fecundity.qmd` | `[Draft / Complete]` |
+| Metabolism / longitudinal | `metabolic_rate` / `trait_value` | LMM / GAM (`04_lmm_glmm.qmd`, `06_gam.qmd`) | `scripts/04b_*` / `scripts/06a_*` | `[Draft / Complete]` |
+| Synthesis (if applicable) | Effect size (`yi`) | Meta-analysis (`07_meta_analysis.qmd`) | `scripts/07a_meta_*.qmd` | `[N/A / Draft / Complete]` |[cite: 1, 2]
 
-## Project outputs
+---
 
-- **Processed data:** `data/processed/`
-- **Models and specifications:** `results/models/`
-- **Figures and tables:** `results/figures/` and `results/tables/`
-- **Rendered Quarto reports:** `results/reports/` (configured via `output-dir` in `_quarto.yml`)
-- **Manuscript:** `manuscript/manuscript.qmd`
+## 3. Analyses, Figures, and Tables
 
-Keep outputs reproducible from the project notebooks, and record important decisions in the relevant notebook.
+Organize each dataset/analysis below with its **key figure(s)**, **key summary/model table(s)**, and **folded code** (`code-fold: true` in `_quarto.yml` keeps code collapsible while letting collaborators inspect every step)[cite: 1, 2].
 
-## Publication
+### 3.1 Dataset A — `[Analysis Title, e.g., Fecundity GLMM]`
 
-The analysis workspace is not the publication site. When results are ready, copy only approved reports and publication-ready assets to the separate public repository. Do not copy raw data or other material that should remain private.
+* **Analysis script:** `scripts/04a_glmm_fecundity.qmd` | **Saved model:** `results/models/[label]_glmmTMB_model.rds`[cite: 1, 2]
 
-- **Public project URL:** [Add link when available]
-- **Publication notes:** [Record what was copied and when]
+```{r}
+#| label: fig-dataset-a
+#| fig-cap: "Observed data and model predictions for [Dataset A]."
+#| eval: false
+
+# Point to an exported figure file or generate a summary figure from saved results:
+# knitr::include_graphics(here::here("results", "figures", "[dataset_a_plot.png]"))
+```
+
+```{r}
+#| label: tbl-dataset-a
+#| eval: false
+
+# Display a saved results table (e.g., emmeans estimates or contrasts):
+# tbl_a <- readr::read_csv(here::here("results", "tables", "[dataset_a_contrasts.csv]"), show_col_types = FALSE)
+# knitr::kable(tbl_a, digits = 3)
+```
+
+### 3.2 Dataset B — `[Analysis Title, e.g., Survival & Mortality]`
+
+* **Analysis script:** `scripts/05a_survival_*.qmd` | **Saved model:** `results/models/[label]_survival_model.rds`[cite: 1, 2]
+
+```{r}
+#| label: fig-dataset-b
+#| fig-cap: "Survival curves and/or mortality diagnostics for [Dataset B]."
+#| eval: false
+
+# knitr::include_graphics(here::here("results", "figures", "[dataset_b_kaplan_meier.png]"))
+```
+
+### 3.3 Dataset C — `[Analysis Title, e.g., Longitudinal Trajectories / GAM]`
+
+* **Analysis script:** `scripts/06a_gam_*.qmd` | **Saved model:** `results/models/[label]_gam.rds`[cite: 1, 2]
+
+```{r}
+#| label: fig-dataset-c
+#| fig-cap: "Predicted longitudinal trajectories across age for [Dataset C]."
+#| eval: false
+
+# knitr::include_graphics(here::here("results", "figures", "[dataset_c_gam_trajectories.png]"))
+```
+
+---
+
+## 4. Manuscript Text: Methods & Results
+
+Keep draft or finalized manuscript prose aligned with `docs/statistics_guide.qmd` and `manuscript/manuscript.qmd` so figures, tables, sample sizes, and statistics match across the central report and the paper[cite: 1, 2].
+
+### Methods
+
+> `[Paste or include finalized Methods text from manuscript/manuscript.qmd—covering study design, sample sizes, model formulas, error families/random effects/smooths/survival/meta-analytic specifications, diagnostics, and software/packages.]`[cite: 1, 2]
+
+### Results
+
+> `[Paste or include finalized Results text from manuscript/manuscript.qmd—reporting estimates, uncertainty intervals, test statistics/p-values, heterogeneity/prediction intervals where applicable, and references to figures and tables above.]`[cite: 1, 2]
+
+### References
+
+::: {#refs}
+:::
+
+---
+
+## 5. Reproducibility & Publication Notes
+
+* **Environment:** Package versions managed via `renv.lock` and `scripts/00_project_setup.qmd` / `scripts/99_session_info.qmd`[cite: 1, 2].
+* **Guides:** See [`docs/workflow.qmd`](docs/workflow.qmd), [`docs/collaboration.qmd`](docs/collaboration.qmd), and [`docs/statistics_guide.qmd`](docs/statistics_guide.qmd)[cite: 1, 2].
+* **Public release status:** `[Draft in private repo / Copied to public repo at <URL> on <YYYY-MM-DD>]`[cite: 1, 2].
