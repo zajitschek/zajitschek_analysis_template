@@ -1,6 +1,6 @@
 project:
   type: default
-  output-dir: results/reports
+  output-dir: results
   execute-dir: project
 
 format:
