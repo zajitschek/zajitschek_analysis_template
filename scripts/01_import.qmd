@@ -1,6 +1,6 @@
 ---
 title: "01 Import Data"
-author: "Zajitschek Analysis Template"
+author: "Zajitschek Lab"
 format:
   html:
     toc: true
