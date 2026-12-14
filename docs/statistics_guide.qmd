@@ -25,6 +25,35 @@ This guide provides standardized **Methods** and **Results** prose templates, ke
 
 ---
 
+## Statistical Philosophy: LMM/GLMM vs. Survival, GAM, and Meta-Analysis
+
+Different model classes in this template answer different biological questions and require different inferential tools. Lab members should not force every workflow into the exact same testing habit.
+
+### 1. How the model families differ
+
+* **LM / GLM / LMM / GLMM (`04_lmm_glmm.qmd`):** Focuses on conditional mean/response effects of fixed predictors and interactions (e.g., `sex * diet_c * sleep`), accounting for non-independence via random effects (`lme4`/`lmerTest`/`glmmTMB`) and checking residual/dispersion assumptions (`performance`, `DHARMa`). Inference centers on pre-specified terms, `emmeans::joint_tests()`, estimated marginal means/trends (`emmeans`, `marginaleffects`), and model diagnostics—not automated stepwise selection or *p*-value-driven term dropping.
+* **Survival & mortality analysis (`05_survival.qmd`):** Focuses on **time-to-event and hazard dynamics** (events vs. censoring, survival curves, hazard ratios, and—when enabled—parametric mortality curves such as Gompertz, Makeham, and Logistic variants). Proportional hazards (`cox.zph`), censoring definitions, and hazard-scale interpretation take priority over standard regression residual checks.
+* **GAMs (`06_gam.qmd`):** Focuses on **non-linear trajectories** (e.g., age curves and group-by-age shape differences via `mgcv::gam(..., method = "REML")`), comparing location vs. shape models (`mgcv::anova.gam()`, `AIC`) and checking smooth basis adequacy (`gam.check`, `edf`, `gratia`) alongside marginal trajectory plots.
+* **Multilevel meta-analysis (`07_meta_analysis.qmd`):** Focuses on **synthesizing effect sizes across studies** (`metafor::rma.mv`) while accounting for hierarchical/non-independent structure (`study_id`, `obs_id`), quantifying between-study heterogeneity (`τ²`, `I²`, prediction intervals), testing moderators, and evaluating small-study/publication bias and influential studies.
+
+### 2. Can `emmeans::joint_tests()` be used across all of these models?
+
+**No—not as a general replacement for each workflow's native inference:**
+
+| Workflow | Can `emmeans::joint_tests()` be used? | What it actually does / limitation | Preferred inference in this repo |
+|---|---|---|---|
+| **LM / GLM / LMM / GLMM (`04_*`)** | **Yes** (primary omnibus tool when planned) | Tests linear contrasts among EMMs on the model's reference grid (analogous to Type III tests for balanced factors, with covariate caveats). | `emmeans::joint_tests()`, `emmeans()`, `emtrends()`, and pre-specified contrasts with multiplicity adjustment. |
+| **GAM (`06_*`)** | **Only for parametric terms (with caution)**; does **not** test smooths | Evaluates parametric/linear grid terms, not flexible smooth curves (`s(...)`, `edf`) or non-linear trajectory shapes. | `summary(m)$s.table`, `mgcv::anova.gam()`, `AIC`/`delta_AIC`, `gam.check()`, and `gratia` / trajectory plots. |
+| **Survival (`05_*`)** | **Only for `coxph` / `coxme` linear predictors**; not for parametric mortality (`optim`) | Operates on the log-hazard linear predictor; ignores `cox.zph` assumptions, censoring structure, and custom mortality parameters (`a`, `b`, `c`, `s`). | `cox.zph()`, hazard ratios + 95% CIs, Kaplan–Meier / log-rank summaries, and (when used) parametric mortality likelihood/AIC/LRT checks. |
+| **Meta-analysis (`07_*`)** | **Not directly on `rma.mv`** without manual grid setup (`emmprep`/`qdrg`) | Does not summarize heterogeneity (`τ²`, `I²`), prediction intervals, or publication bias. | `metafor::rma.mv` moderator tests, `orchaRd::i2_ml()` / `mod_results()` / `orchard_plot()`, funnel/bias tests, and influence diagnostics. |
+
+### 3. Practical rule of thumb for lab members
+
+* Use `emmeans::joint_tests()` as a **hypothesis-guided omnibus summary** in `04_lmm_glmm.qmd`—never as an excuse to drop design terms or skip diagnostic checks.
+* In `05_survival.qmd`, `06_gam.qmd`, and `07_meta_analysis.qmd`, **report the primary estimands of that method** (hazard ratios/curves, smooth `edf`/trajectory comparisons, or pooled effect sizes/heterogeneity/prediction intervals) and state clearly in **Methods** and **Results** which tests and scales were used.
+
+---
+
 ## 1. Exploratory Data Analysis (`03_eda.qmd` -> `03a_*`)
 
 ### Methods template
