@@ -1,14 +1,25 @@
 ---
-title: "99 Session Info"
+title: "99 Session Info & Package Status"
 author: "Zajitschek Lab"
 format:
   html:
     toc: true
     code-fold: true
+    code-tools: true
 execute:
   warning: false
   message: false
 ---
 
+## Purpose
+
+Record exact R session information and `renv` lockfile status for reproducibility.
+
+## Session info and `renv` status
+
+```{r}
+#| label: session-and-renv
+
 sessionInfo()
 renv::status()
+```
