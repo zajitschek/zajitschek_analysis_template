@@ -1,1 +1,101 @@
+---
+title: "Statistics Guide: Methods & Results Wording"
+format:
+  html:
+    toc: true
+    code-fold: true
+    code-tools: true
+---
 
+## Overview
+
+This guide provides standardized **Methods** and **Results** prose templates, key diagnostic checks, and reporting conventions for the statistical workflows included in this repository (`scripts/03_eda.qmd` through `scripts/07_meta_analysis.qmd`), designed to feed cleanly into `manuscript/manuscript.qmd` and the central project report (`index.qmd`).
+
+> **How to use these templates:** Replace bracketed placeholders (such as `[response_variable]`, `[predictor_1]`, and `[random_effect]`) with exact variable names, sample sizes, units, and model specifications from your dataset-specific scripts (e.g., `04a_glmm_fecundity.qmd`). Always adapt wording to match your actual model structure and diagnostic checks rather than copying unverified text.
+
+---
+
+## General Reporting Principles for Biological Analyses
+
+* **Data & reproducibility context:** State the sample size (number of observations, subjects/individuals, groups, or studies), how missing data or exclusions were handled, and the R environment/packages used (tracked via `renv.lock`).
+* **Effect sizes and uncertainty:** Report effect estimates (e.g., slopes, odds/hazard ratios, contrasts, or pooled effects) alongside measures of uncertainty (95% confidence/credible intervals or standard errors) and test statistics/degrees of freedom where relevant—not *p*-values alone.
+* **Model diagnostics:** Briefly note the diagnostic checks performed (residuals, overdispersion, proportional hazards, smooth basis adequacy, or between-study heterogeneity) and any adjustments made (e.g., offset terms, alternative error family, weighting, or sensitivity analyses).
+* **Alignment across outputs:** Keep parameter names, grouping labels, and numerical summaries consistent across your analysis `.qmd` scripts, `tables/`, `figures/`, `manuscript/manuscript.qmd`, and `index.qmd`.
+
+---
+
+## 1. Exploratory Data Analysis (`03_eda.qmd` -> `03a_*`)
+
+### Methods template
+> Exploratory data analyses were conducted in R on `[dataset_name]` (*n* = `[n_obs]` observations across `[n_subjects]` `[subject_unit]`) prior to formal modeling. We inspected variable distributions, missingness, potential outliers, and bivariate relationships among `[response_variable]`, `[predictor_variables]`, and `[grouping_variables]`. Summary statistics are reported as `[mean ± SD / median (IQR)]` for continuous variables and counts (percentages) for categorical variables.
+
+### Results template
+> Across `[dataset_name]` (*n* = `[n_obs]`), `[response_variable]` averaged `[mean]` ± `[sd]` (range: `[min]`–`[max]`; median = `[median]`, IQR = `[iqr]`). Preliminary inspection indicated `[key_pattern_or_skewness]`, `[n_missing_or_excluded]` `[excluded_unit]` due to `[reason]`, and `[notable_group_difference_or_trend]`, informing the model structures evaluated below.
+
+### Key checks before formal modeling
+* Verify whether counts or proportions exhibit strong skew, zeros, or bounds that point toward GLM/GLMM families rather than Gaussian linear models.
+* Check repeat measures per individual/block/site so non-independence is carried into mixed models (`04_lmm_glmm.qmd`).
+
+---
+
+## 2. Linear, Generalized Linear & Mixed-Effects Models (`04_lmm_glmm.qmd` -> `04a_*`, `04b_*`)
+
+### Methods template
+> To test the effects of `[fixed_predictors]` (and their interaction `[interaction_term]`, if applicable) on `[response_variable]`, we fitted `[linear / generalized linear / linear mixed / generalized linear mixed]` models using `[package_name, e.g., lme4 / glmmTMB / stats]`. We specified a `[error_distribution, e.g., Gaussian / negative binomial / binomial / Gamma]` distribution with a `[link_function, e.g., identity / log / logit]` link`[, including an offset for log(effort/exposure)]`. To account for non-independence among observations, we included random intercepts for `[random_intercepts, e.g., individual_id, block_id]` (and random slopes for `[random_slopes]` where supported by the data/design). Continuous predictors were `[scaled/centered / left on original scale]` to aid model convergence and interpretation. Model assumptions and fit were evaluated via `[residual_diagnostics, e.g., DHARMa residual checks, overdispersion tests, and Q–Q/residual plots]`, and `[inference_method, e.g., Wald tests, likelihood-ratio tests, Kenward–Roger/Satterthwaite approximations, or marginal contrasts via emmeans]` was used for inference.
+
+### Results template
+> In the `[model_label]` model of `[response_variable]` (*n* = `[n_obs]` observations across `[n_groups]` `[group_unit]`), `[predictor_1]` had a `[positive / negative / non-significant]` effect (`[estimate]`, 95% CI: `[ci_low, ci_high]`, `[test_stat]`, *p* = `[p_value]`). `[Optional_second_term_or_interaction_sentence]`. Random-effects variance components indicated `[variance_summary, e.g., substantial / minimal]` variation among `[random_intercepts]` (`[var_est]` ± `[sd_est]`). Diagnostic checks showed `[no severe overdispersion or residual departures / minor departure addressed by ...]`.
+
+### Key checks & pitfalls
+* **Overdispersion & zero-inflation (GLMMs):** Check dispersion and zero counts explicitly; consider negative binomial, hurdle/zero-inflated specifications, or observation-level/group random effects where appropriate.
+* **Random-effects structure:** Keep random effects grounded in the experimental/sampling design rather than pruning solely by *p*-values; note convergence warnings clearly.
+
+---
+
+## 3. Survival & Time-to-Event Analysis (`05_survival.qmd` -> `05_*`)
+
+### Methods template
+> We analyzed `[event_definition, e.g., time to death / time to event]` in `[study_organism_or_cohort]` (*n* = `[n_subjects]` subjects, of which `[n_events]` experienced the event and `[n_censored]` were right-censored at `[censoring_criterion, e.g., end of observation / loss to follow-up]`). Survival curves were estimated non-parametrically using the Kaplan–Meier method and compared across `[group_variable]` using `[log-rank test / Peto test]`. To evaluate effects of `[covariates]` while accounting for `[frailty_or_clustering_term, if any]`, we fitted `[Cox proportional hazards / parametric survival]` models (`[package_name, e.g., survival / coxme]`). The proportional hazards assumption was assessed using `[Schoenfeld residuals / cox.zph]`; where violated, we `[stratified by strata_var / included time-varying effects / fitted a parametric model]`.
+
+### Results template
+> Across `[n_subjects]` `[subject_unit]` (`[n_events]` events, `[n_censored]` censored), median `[time_scale]` to `[event_definition]` was `[median_time]` (95% CI: `[ci_low, ci_high]`) in `[group_a]` compared with `[median_time_b]` (95% CI: `[ci_low_b, ci_high_b]`) in `[group_b]` (`[logrank_stat]`, *p* = `[p_value]`). In the `[Cox / parametric]` model, `[predictor]` was associated with a `[higher / lower / unchanged]` hazard of `[event_definition]` (hazard ratio = `[hr]`, 95% CI: `[ci_low, ci_high]`, *z* = `[z_stat]`, *p* = `[p_value]`). Proportional hazards diagnostics indicated `[assumption_met_or_remedy]`.
+
+### Key checks & pitfalls
+* Clearly define `t = 0`, time units (e.g., days, hours, degree-days), and right- vs. left-censoring rules.
+* Check proportional hazards (`cox.zph`) and influential observations before interpreting hazard ratios.
+
+---
+
+## 4. Generalized Additive Models (`06_gam.qmd` -> `06_*`)
+
+### Methods template
+> To model potential non-linear relationships between `[smooth_predictors]` and `[response_variable]`, we fitted Generalized Additive Models (GAMs) using `[package_name, e.g., mgcv]` with a `[error_family, e.g., Gaussian / negative binomial / binomial / Tweedie]` distribution and `[link_function]` link. Smooth terms `s([x_var])` were constructed using `[basis_type, e.g., thin-plate regression splines (tp) / cyclic cubic splines]` with smoothness selected via `[REML / ML]` and basis dimension `k = [k_val]` as an upper bound. Parametric terms `[parametric_terms]` and random effects `s([group_var], bs = "re")` were included to account for `[design_or_group_structure]`. Smoothness adequacy (`k.check`), residual diagnostics, and concurvity were inspected for each fitted model.
+
+### Results template
+> The GAM explained `[dev_explained]`% of deviance (adjusted *R*² = `[adj_r2]` where applicable; *n* = `[n_obs]`). The smooth effect of `[smooth_var]` on `[response_variable]` was `[non-linear / approximately linear / non-significant]` (effective degrees of freedom, edf = `[edf]`, `[F_or_chi2_stat]`, *p* = `[p_value]`), showing `[describe_shape_e.g., an increase up to threshold X followed by a plateau/decline]`. `[Optional_parametric_or_group_smooth_sentence]`. Basis dimension checks (`k.check`) and residual diagnostics indicated `[adequate basis dimension and acceptable residuals / adjustment made]`.
+
+### Key checks & pitfalls
+* Prefer `REML` (or `ML` when comparing fixed structures as appropriate in `mgcv`) over legacy GCV for reliable smoothness selection.
+* Check `edf` relative to `k` (`k.check` *p*-values and `edf` close to `k - 1`) and inspect partial effect plots rather than relying solely on *p*-values for smooth curves.
+
+---
+
+## 5. Meta-Analysis (`07_meta_analysis.qmd` -> `07_*`)
+
+### Methods template
+> We synthesized effect sizes across `[k_studies]` studies (`[k_estimates]` effect size estimates from `[n_total_subjects]` `[subjects_or_samples]`) using `[package_name, e.g., metafor]` in R. Effect sizes were expressed as `[effect_metric, e.g., Hedges' g / log response ratio (lnRR) / Fisher's z / log odds ratio]` with sampling variances `[variance_definition]`. We fitted `[random-effects / multilevel meta-analytic]` models using `[estimation_method, e.g., REML]` to account for between-study heterogeneity (`τ²` and `I²`), `[including multilevel random effects for study_id and shared_control_id where multiple estimates came from the same study or control group]`. Moderator analyses (`[moderator_vars]`) and publication/small-study bias checks (`[funnel_plots / Egger's regression / rank test / trim-and-fill / precision-based tests]`) were conducted where appropriate.
+
+### Results template
+> Across `[k_studies]` studies (`[k_estimates]` estimates), the overall `[random-effects / multilevel]` effect of `[treatment_or_factor]` on `[outcome]` was `[pooled_est]` (95% CI: `[ci_low, ci_high]`, `[test_stat]`, *p* = `[p_value]`; 95% prediction interval: `[pi_low, pi_high]`). Between-study heterogeneity was `[low / moderate / substantial]` (`τ² = [tau2]`, `I² = [i2]%`, `Q([df]) = [q_stat]`, *p* = `[q_p_value]`). Moderator tests indicated `[moderator_result]`, and small-study/publication bias assessments showed `[bias_check_summary]`.
+
+### Key checks & pitfalls
+* Account for non-independence when multiple effect sizes share a study, species, phylogeny, or control group using multilevel meta-analytic models (`rma.mv`).
+* Report prediction intervals alongside confidence intervals when heterogeneity is present so readers can see the expected range of true effects in new studies.
+
+---
+
+## 6. Linking Prose to `manuscript/manuscript.qmd` and `index.qmd`
+
+1. Draft and refine dataset-specific models in `scripts/04a_*`, `scripts/05_*`, `scripts/06_*`, or `scripts/07_*`, saving key tables to `tables/`, plots to `figures/`, and model summaries/objects to `results/`.
+2. Pull the finalized prose blocks into `manuscript/manuscript.qmd` (using `references.bib` for statistical methods and R/package citations) and surface the full analysis narrative, folded code, figures, and tables on the central project page (`index.qmd`).
+3. Before publishing to the separate **public** repository, confirm that all prose and numbers reflect the cleaned-data (`data/processed/`) downstream workflow and contain no references to raw data or raw-cleaning pipelines.
